@@ -204,6 +204,38 @@ test('offline, readings already logged from this device raise the prefill (N3)',
   await expect(page.locator('#odo-only')).toHaveValue('45320');
 });
 
+test('offline, only readings synced after the saved odometer raise the prefill (L2)', async ({
+  page
+}) => {
+  await baseStubs(page);
+  await page.unroute('**/api/vehicle/info**');
+  await page.route('**/api/vehicle/info**', (route) => route.abort('failed'));
+  // LubeLogger's last odometer, saved at t=2000.
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'quicklogger.odometerSnapshot.1',
+      JSON.stringify({ lastOdometer: 45100, lastOdometerSavedAt: 2000 })
+    )
+  );
+  // A typo that synced before then and was corrected in LubeLogger since —
+  // which is why the saved figure is 45,100. It must not come back offline.
+  await seedOdometerEntry(page, {
+    input: { vehicleId: 1, date: '2026-11-10', odometer: 46000, clientSubmissionId: 'typo' },
+    status: 'synced',
+    enqueuedAt: 1000,
+    syncedAt: 1500
+  });
+  // Tapped before the save but synced after it: not in the saved figure yet.
+  await seedOdometerEntry(page, {
+    input: { vehicleId: 1, date: '2026-11-12', odometer: 45320, clientSubmissionId: 'late' },
+    status: 'synced',
+    enqueuedAt: 1800,
+    syncedAt: 3000
+  });
+  await gotoOdometerViaDrawer(page);
+  await expect(page.locator('#odo-only')).toHaveValue('45320');
+});
+
 test("online, LubeLogger's figure wins over local synced rows", async ({ page }) => {
   await baseStubs(page);
   // e.g. the 45,320 record was corrected in LubeLogger after it synced.

@@ -215,6 +215,7 @@ export async function seedOdometerEntry(
     lastError?: string;
     equipmentNames?: string[];
     deduped?: boolean;
+    syncedAt?: number;
   }
 ) {
   await page.addInitScript(async (e) => {
@@ -242,6 +243,7 @@ export async function seedOdometerEntry(
         if (e.lastError !== undefined) row.lastError = e.lastError;
         if (e.equipmentNames !== undefined) row.equipmentNames = e.equipmentNames;
         if (e.deduped !== undefined) row.deduped = e.deduped;
+        if (e.syncedAt !== undefined) row.syncedAt = e.syncedAt;
         tx.objectStore('pendingOdometer').add(row);
         tx.oncomplete = () => {
           db.close();

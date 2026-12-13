@@ -35,19 +35,33 @@ async function readLocalRows(): Promise<{ odometer: OdometerQueueEntry[]; fuel: 
  * Highest odometer among this vehicle's local rows. 'queued' rows always count
  * (not upstream yet). 'synced' rows count only when LubeLogger couldn't be
  * reached (`includeSynced`): online, they're already in LubeLogger's figure,
- * which stays authoritative so a fix made there wins; offline, they're newer
- * than the snapshot. 'failed' rows never count — LubeLogger refused them, so a
- * typo there can't steer the prefill. Mirrors how resolveOfflineLastFillup
- * folds the queue into the fuel prefill.
+ * which stays authoritative so a fix made there wins. Offline, only those
+ * that synced after the snapshot's figure was saved (`syncedAfter`) count —
+ * they're newer than it; older ones are already in it, or were corrected in
+ * LubeLogger since, so a typo fixed there can't come back. With no save time
+ * (a snapshot from before it was recorded), every synced row counts. 'failed'
+ * rows never count — LubeLogger refused them, so a typo there can't steer the
+ * prefill. Mirrors how resolveOfflineLastFillup folds the queue into the fuel
+ * prefill.
  */
 function localOdometerMax(
-  rows: { input: { vehicleId: number; odometer: number }; status: string }[],
+  rows: {
+    input: { vehicleId: number; odometer: number };
+    status: string;
+    enqueuedAt: number;
+    syncedAt?: number;
+  }[],
   vehicleId: number,
-  includeSynced: boolean
+  includeSynced: boolean,
+  syncedAfter?: number
 ): number | null {
   let max: number | null = null;
   for (const e of rows) {
-    const counts = e.status === 'queued' || (includeSynced && e.status === 'synced');
+    const counts =
+      e.status === 'queued' ||
+      (includeSynced &&
+        e.status === 'synced' &&
+        (syncedAfter === undefined || (e.syncedAt ?? e.enqueuedAt) > syncedAfter));
     if (counts && e.input.vehicleId === vehicleId && Number.isFinite(e.input.odometer))
       max = Math.max(max ?? 0, e.input.odometer);
   }
@@ -82,7 +96,12 @@ export const load: PageLoad = async ({ fetch, url }) => {
   const snapshot = loadOdometerSnapshot(vehicle.id);
   const upstreamLast = info?.lastReportedOdometer || snapshot?.lastOdometer || null;
   const local = await readLocalRows();
-  const pending = localOdometerMax([...local.odometer, ...local.fuel], vehicle.id, info === null);
+  const pending = localOdometerMax(
+    [...local.odometer, ...local.fuel],
+    vehicle.id,
+    info === null,
+    snapshot?.lastOdometerSavedAt
+  );
   const lastOdometer = Math.max(upstreamLast ?? 0, pending ?? 0) || null;
 
   const knownEquipment = equipment ?? snapshot?.equipment ?? null;
