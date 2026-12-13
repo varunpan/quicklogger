@@ -126,17 +126,45 @@ describe('POST /api/odometer', () => {
     expect(posted).toBe(false);
   });
 
-  it('passes a 4xx from the records pre-check straight through, not 503 (N2)', async () => {
+  it.each([
+    // Revoked key / no access to the vehicle: a retry can't succeed, so pass
+    // it through and let a queued row fail at once (N2).
+    [401, 401],
+    [403, 403],
+    // Anything else is uncertain — e.g. a reverse proxy's 404 / 408 / 429
+    // while LubeLogger restarts — so "retry later", never a permanent fail (L3).
+    [404, 503],
+    [408, 503],
+    [429, 503]
+  ])(
+    'a %i from the records pre-check returns %i and writes nothing',
+    async (upstreamStatus, expected) => {
+      let posted = false;
+      upstream.use(
+        http.get(RECORDS, () => HttpResponse.json({ success: false }, { status: upstreamStatus })),
+        http.post(ADD, () => {
+          posted = true;
+          return HttpResponse.json({ success: true });
+        })
+      );
+      const res = await POST(postEvent(valid()));
+      expect(res.status).toBe(expected);
+      expect(posted).toBe(false);
+    }
+  );
+
+  it('a 404 from the equipment pre-check is also "retry later" (L3)', async () => {
     let posted = false;
     upstream.use(
-      http.get(RECORDS, () => HttpResponse.json({ success: false }, { status: 401 })),
+      http.get(RECORDS, () => HttpResponse.json([rec()])),
+      http.get(EQUIPMENT, () => new HttpResponse('Not Found', { status: 404 })),
       http.post(ADD, () => {
         posted = true;
         return HttpResponse.json({ success: true });
       })
     );
-    const res = await POST(postEvent(valid()));
-    expect(res.status).toBe(401);
+    const res = await POST(postEvent(valid({ equipmentIds: [], includeEquipped: true })));
+    expect(res.status).toBe(503);
     expect(posted).toBe(false);
   });
 

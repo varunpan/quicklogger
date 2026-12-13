@@ -167,11 +167,14 @@ async function submitToLubeLogger(
         equipmentList = await client.listEquipment(input.vehicleId);
       }
     } catch (err) {
-      // A 4xx (revoked key, no access to the vehicle) will never succeed on a
-      // retry: pass it through so the page shows "Submission rejected" and a
-      // queued entry fails at once instead of burning its 5 attempts. Only a
-      // 5xx / network failure is uncertain enough for 503 ("retry later").
-      if (err instanceof LubeLoggerError && err.status >= 400 && err.status < 500) {
+      // A revoked key (401) or no access to the vehicle (403) will never
+      // succeed on a retry: pass it through so the page shows "Submission
+      // rejected" and a queued entry fails at once instead of burning its 5
+      // attempts. Anything else is uncertain — a 5xx, a network failure, or
+      // another 4xx such as a reverse proxy's 404 / 408 / 429 while LubeLogger
+      // restarts — so 503 ("retry later"), like /api/fuelup's replay
+      // pre-check; passing those through failed queued rows for good.
+      if (err instanceof LubeLoggerError && (err.status === 401 || err.status === 403)) {
         return fail(err.status, 'Could not add odometer record to LubeLogger');
       }
       logger.warn('odometer pre-check failed', { err });
