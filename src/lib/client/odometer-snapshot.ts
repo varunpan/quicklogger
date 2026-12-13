@@ -7,8 +7,8 @@ import type { Equipment } from '$lib/server/lubelogger';
  * upstream — every successful load overwrites it, and nothing the user types
  * is written here — so a mistyped reading can't stick in the prefill: fix or
  * delete the record in LubeLogger and the next online load corrects it.
- * Readings still waiting to sync are folded in from the queues instead
- * (`pendingOdometerMax`, +page.ts). The `/odometer` sibling of
+ * This device's own readings are folded in from the queues instead
+ * (`localOdometerMax`, +page.ts). The `/odometer` sibling of
  * last-fillup.ts's `quicklogger.lastFuelup.<id>` cache.
  */
 export interface OdometerSnapshot {
@@ -19,6 +19,10 @@ export interface OdometerSnapshot {
    *  synced, which this copy hasn't seen yet. */
   equipmentSavedAt?: number;
   lastOdometer?: number;
+  /** When `lastOdometer` was saved (ms epoch). Offline, this device's synced
+   *  readings raise the prefill only if they synced after it: older ones are
+   *  already in `lastOdometer` — or were corrected in LubeLogger since. */
+  lastOdometerSavedAt?: number;
 }
 
 export function odometerSnapshotKey(vehicleId: number): string {
@@ -36,6 +40,8 @@ export function loadOdometerSnapshot(vehicleId: number): OdometerSnapshot | null
     if (typeof parsed.equipmentSavedAt === 'number') out.equipmentSavedAt = parsed.equipmentSavedAt;
     if (typeof parsed.lastOdometer === 'number' && Number.isFinite(parsed.lastOdometer))
       out.lastOdometer = parsed.lastOdometer;
+    if (typeof parsed.lastOdometerSavedAt === 'number')
+      out.lastOdometerSavedAt = parsed.lastOdometerSavedAt;
     return out;
   } catch {
     return null; // corrupt JSON / storage blocked → treat as a miss
@@ -48,6 +54,8 @@ export function saveOdometerSnapshot(vehicleId: number, fresh: OdometerSnapshot)
   try {
     const next: OdometerSnapshot = { ...(loadOdometerSnapshot(vehicleId) ?? {}), ...fresh };
     if (fresh.equipment) next.equipmentSavedAt = fresh.equipmentSavedAt ?? Date.now();
+    if (fresh.lastOdometer !== undefined)
+      next.lastOdometerSavedAt = fresh.lastOdometerSavedAt ?? Date.now();
     localStorage.setItem(odometerSnapshotKey(vehicleId), JSON.stringify(next));
   } catch {
     /* quota / private mode — the snapshot is a convenience */

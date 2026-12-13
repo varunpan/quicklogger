@@ -45,6 +45,22 @@ describe('odometer snapshot', () => {
     expect(loadOdometerSnapshot(1)).toBeNull();
   });
 
+  it('stamps when lastOdometer was saved, and keeps it across equipment-only saves (L2)', () => {
+    saveOdometerSnapshot(1, { lastOdometer: 45100, lastOdometerSavedAt: 1234 });
+    saveOdometerSnapshot(1, { equipment: [TRAILER] });
+    expect(loadOdometerSnapshot(1)?.lastOdometerSavedAt).toBe(1234);
+    saveOdometerSnapshot(1, { lastOdometer: 45200 });
+    expect(loadOdometerSnapshot(1)?.lastOdometerSavedAt).toBeGreaterThan(1234);
+  });
+
+  it('drops a non-numeric lastOdometerSavedAt on load', () => {
+    localStorage.setItem(
+      odometerSnapshotKey(1),
+      JSON.stringify({ lastOdometer: 45100, lastOdometerSavedAt: 'yesterday' })
+    );
+    expect(loadOdometerSnapshot(1)).toEqual({ lastOdometer: 45100 });
+  });
+
   it('stamps when the equipment list was saved, and keeps it across odometer-only saves', () => {
     saveOdometerSnapshot(1, { equipment: [TRAILER], equipmentSavedAt: 1234 });
     saveOdometerSnapshot(1, { lastOdometer: 45100 });
