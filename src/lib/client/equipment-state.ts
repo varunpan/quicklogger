@@ -14,10 +14,13 @@ export interface EquipmentView extends Equipment {
  * hold once the queue replays — it replays in the same order):
  *
  * - 'queued' rows always apply, and are marked `pending` ("waiting to sync");
- * - 'synced' rows apply only when tapped after `listFetchedAt` — i.e. the
- *   list is the offline snapshot from before they synced (found in phone
+ * - 'synced' rows apply only when they synced after `listFetchedAt` — i.e.
+ *   the list is the offline snapshot from before they synced (found in phone
  *   testing: an offline Equip that had synced still showed as not Equipped,
- *   offering Equip instead of Unequip). A freshly fetched list already
+ *   offering Equip instead of Unequip). When it synced (`syncedAt`), not
+ *   when it was tapped: a tap queued before the snapshot was saved, that
+ *   synced after, isn't in the snapshot either. Rows from before `syncedAt`
+ *   existed fall back to `enqueuedAt`. A freshly fetched list already
  *   includes them, so pass `Date.now()` / omit for that;
  * - 'failed' rows were refused by LubeLogger and never apply.
  */
@@ -33,7 +36,8 @@ export function applyPendingEquipment(
       (e) =>
         e.input.vehicleId === vehicleId &&
         e.input.setEquipped &&
-        (e.status === 'queued' || (e.status === 'synced' && e.enqueuedAt > listFetchedAt))
+        (e.status === 'queued' ||
+          (e.status === 'synced' && (e.syncedAt ?? e.enqueuedAt) > listFetchedAt))
     )
     .sort((a, b) => a.enqueuedAt - b.enqueuedAt || a.id - b.id);
   for (const entry of changes) {

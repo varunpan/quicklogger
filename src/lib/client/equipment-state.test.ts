@@ -80,6 +80,26 @@ describe('applyPendingEquipment', () => {
     expect(out[0].pending).toBe(false); // it did sync — no "waiting" tag
   });
 
+  it('offline snapshot: applies a tap made before it that synced after it (M1)', () => {
+    // Tapped at t=50 while offline; the snapshot saved at t=100 came from a
+    // list fetched while the tap was still queued, so it doesn't include it;
+    // the tap synced at t=150. Order by when it synced, not when it was tapped.
+    const rows = [
+      row({ equipmentId: 7, equipped: true }, { status: 'synced', enqueuedAt: 50, syncedAt: 150 })
+    ];
+    expect(applyPendingEquipment([TRAILER], rows, 1, 100)[0]).toMatchObject({
+      isEquipped: true,
+      pending: false
+    });
+  });
+
+  it('offline snapshot: ignores a tap that had synced before it was saved', () => {
+    const rows = [
+      row({ equipmentId: 7, equipped: true }, { status: 'synced', enqueuedAt: 50, syncedAt: 90 })
+    ];
+    expect(applyPendingEquipment([TRAILER], rows, 1, 100)[0].isEquipped).toBe(false);
+  });
+
   it('offline snapshot: ignores synced rows from before it was saved', () => {
     const rows = [row({ equipmentId: 7, equipped: true }, { status: 'synced', enqueuedAt: 50 })];
     expect(applyPendingEquipment([TRAILER], rows, 1, 100)[0].isEquipped).toBe(false);
