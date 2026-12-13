@@ -22,6 +22,26 @@ async function baseStubs(page: Page, opts: { equipment?: unknown[] } = {}) {
   );
 }
 
+/** Every row in the odometer queue database (`quicklogger-odometer`). */
+async function odometerRows(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<{ status: string; input: Record<string, unknown> }[]>((resolve, reject) => {
+        const open = indexedDB.open('quicklogger-odometer', 1);
+        open.onsuccess = () => {
+          const db = open.result;
+          const req = db.transaction('pendingOdometer').objectStore('pendingOdometer').getAll();
+          req.onsuccess = () => {
+            db.close();
+            resolve(req.result);
+          };
+          req.onerror = () => reject(req.error);
+        };
+        open.onerror = () => reject(open.error);
+      })
+  );
+}
+
 // +page.ts load runs server-side during SSR; page.route() mocks don't intercept
 // those in-process fetches. Visit /settings first, then click through the drawer
 // so the loader re-runs client-side where the mocks apply.
@@ -427,7 +447,109 @@ test('offline, Equip queues reading + change together and shows it as waiting to
   await page.locator('#odo-only').fill('45400');
   await page.getByRole('button', { name: /Log odometer|Save offline/ }).click();
   await page.waitForURL(/\/history\?vehicleId=1$/);
-  expect(posts[1]).toMatchObject({ odometer: 45400, equipmentIds: [7, 8] });
+  // Queued straight behind the waiting Equip (no POST), crediting the tent.
+  expect(posts).toHaveLength(1);
+  const rows = await odometerRows(page);
+  expect(rows[1]).toMatchObject({
+    status: 'queued',
+    input: { odometer: 45400, equipmentIds: [7, 8] }
+  });
+});
+
+test('online, Unequip queues behind an Equip still waiting to sync instead of POSTing (H2)', async ({
+  page
+}) => {
+  await baseStubs(page);
+  let posts = 0;
+  await page.route('**/api/odometer', async (route) => {
+    posts++;
+    await route.fulfill({ json: { ok: true, recordId: 5 } });
+  });
+  // The Equip is stuck in the queue (e.g. LubeLogger answered 503).
+  await seedOdometerEntry(page, {
+    input: {
+      vehicleId: 1,
+      date: '2026-11-15',
+      odometer: 45300,
+      notes: 'Equipped Roof tent',
+      equipmentIds: [7],
+      setEquipped: { equipmentId: 8, equipped: true },
+      clientSubmissionId: 'waiting-equip'
+    },
+    status: 'queued',
+    attempts: 1
+  });
+  await gotoOdometerViaDrawer(page);
+  await expect(page.getByTestId('equipment-pending-8')).toBeVisible();
+
+  await page.locator('#odo-only').fill('45400');
+  await page.getByTestId('equip-8').click();
+
+  // A POST now would land the Unequip first and the Equip's replay would
+  // then put the tent back on. It queues behind it instead.
+  await page.waitForURL(/\/history\?vehicleId=1$/);
+  expect(posts).toBe(0);
+  const rows = await odometerRows(page);
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toMatchObject({
+    status: 'queued',
+    input: { clientSubmissionId: 'waiting-equip' }
+  });
+  expect(rows[1]).toMatchObject({
+    status: 'queued',
+    input: {
+      odometer: 45400,
+      equipmentIds: [7, 8],
+      setEquipped: { equipmentId: 8, equipped: false }
+    }
+  });
+});
+
+test('online, a reading queues behind a fill-up still waiting to sync (H2)', async ({ page }) => {
+  await baseStubs(page);
+  let posts = 0;
+  await page.route('**/api/odometer', async (route) => {
+    posts++;
+    await route.fulfill({ json: { ok: true, recordId: 5 } });
+  });
+  await seedQueueEntry(page, { input: { ...FILLUP, odometer: 45200 }, status: 'queued' });
+  await gotoOdometerViaDrawer(page);
+
+  await page.locator('#odo-only').fill('45500');
+  await page.getByRole('button', { name: 'Log odometer' }).click();
+
+  await page.waitForURL(/\/history\?vehicleId=1$/);
+  expect(posts).toBe(0);
+  const rows = await odometerRows(page);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ status: 'queued', input: { odometer: 45500 } });
+});
+
+test("another vehicle's waiting entries, or failed ones, don't hold a reading back", async ({
+  page
+}) => {
+  await baseStubs(page);
+  let posts = 0;
+  await page.route('**/api/odometer', async (route) => {
+    posts++;
+    await route.fulfill({ json: { ok: true, recordId: 5 } });
+  });
+  await seedOdometerEntry(page, {
+    input: { vehicleId: 2, date: '2026-11-15', odometer: 9000, clientSubmissionId: 'v2' },
+    status: 'queued'
+  });
+  await seedOdometerEntry(page, {
+    input: { vehicleId: 1, date: '2026-11-14', odometer: 45200, clientSubmissionId: 'bad' },
+    status: 'failed',
+    lastError: '400'
+  });
+  await gotoOdometerViaDrawer(page);
+
+  await page.locator('#odo-only').fill('45320');
+  await page.getByRole('button', { name: 'Log odometer' }).click();
+
+  await page.waitForURL(/\/maintenance\?vehicleId=1$/);
+  expect(posts).toBe(1);
 });
 
 test('Equip and Unequip stay available when LubeLogger is unreachable', async ({ page }) => {

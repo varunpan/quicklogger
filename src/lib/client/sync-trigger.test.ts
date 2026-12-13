@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { registerSyncTriggers, type SyncTriggerDeps } from './sync-trigger';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { registerSyncTriggers, requestSync, type SyncTriggerDeps } from './sync-trigger';
 
 // The flush message carries the history-retention pref (the SW can't read
 // localStorage); with nothing stored, the default of 200 rides along.
@@ -102,5 +102,35 @@ describe('registerSyncTriggers', () => {
     doc.dispatchEvent(new Event('visibilitychange'));
 
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe('requestSync', () => {
+  // jsdom has no navigator.serviceWorker; each test installs the one it needs.
+  const setServiceWorker = (value: unknown) =>
+    Object.defineProperty(navigator, 'serviceWorker', { value, configurable: true });
+  afterEach(() => setServiceWorker(undefined));
+
+  it('asks the controlling service worker to drain, with the same message as the triggers', () => {
+    localStorage.setItem('quicklogger.prefs', JSON.stringify({ historyKeepPerVehicle: 50 }));
+    const postMessage = vi.fn();
+    setServiceWorker({ controller: { postMessage } });
+
+    requestSync();
+
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'sync-queue',
+      historyKeepPerVehicle: 50
+    });
+  });
+
+  it('is a no-op when no service worker controls the page', () => {
+    setServiceWorker({ controller: null });
+    expect(() => requestSync()).not.toThrow();
+  });
+
+  it('is a no-op when the browser has no service worker support', () => {
+    setServiceWorker(undefined);
+    expect(() => requestSync()).not.toThrow();
   });
 });

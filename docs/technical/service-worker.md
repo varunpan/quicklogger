@@ -421,6 +421,10 @@ The trigger wiring lives in `registerSyncTriggers()`
   multi-window where a tab can become visible without firing focus.
 - The returned cleanup function removes every listener on unmount.
 
+The same module's `requestSync()` posts the identical message on demand (a
+no-op without a controller); `/odometer` calls it after queueing a reading
+behind entries still waiting to sync.
+
 For the full per-entry state machine, response-code branching, and
 attempt-cap semantics, see
 [`docs/technical/offline-queue.md`](./offline-queue.md#replay-path).
