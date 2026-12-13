@@ -503,33 +503,132 @@ describe('syncQueue — odometer entries', () => {
     expect(order).toEqual(['/api/odometer 45320', '/api/fuelup 45400', '/api/odometer 45500']);
   });
 
-  it("one entry's storage failure doesn't stop later entries replaying (N5)", async () => {
+  it("one entry's storage failure doesn't stop other vehicles' entries replaying (N5)", async () => {
     const q = await Queue.open(dbName);
     const oq = await OdometerQueue.open(dbName);
     vi.spyOn(Date, 'now').mockReturnValueOnce(1_000);
     await oq.enqueue(odoInput);
     vi.spyOn(Date, 'now').mockReturnValueOnce(2_000);
+    await q.enqueue({ ...baseInput, vehicleId: 2, odometer: 87500 });
+    vi.spyOn(Date, 'now').mockReturnValueOnce(3_000);
     await q.enqueue({ ...baseInput, odometer: 45400 });
     vi.restoreAllMocks();
     // The odometer row's post-POST write fails (quota, db closed underneath).
     vi.spyOn(OdometerQueue.prototype, 'markSynced').mockRejectedValueOnce(
       new DOMException('quota', 'QuotaExceededError')
     );
-    const urls: string[] = [];
-    globalThis.fetch = vi.fn(async (url: string) => {
-      urls.push(url);
+    const sent: string[] = [];
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      sent.push(`${url} ${JSON.parse(init!.body as string).vehicleId}`);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }) as unknown as typeof globalThis.fetch;
 
     await syncQueue(dbName);
 
-    expect(urls).toEqual(['/api/odometer', '/api/fuelup']);
-    const [fuel] = await (await Queue.open(dbName)).list();
-    expect(fuel.status).toBe('synced');
+    // Vehicle 2 still drains; vehicle 1's later fill-up waits behind the
+    // row that is still queued (H1).
+    expect(sent).toEqual(['/api/odometer 1', '/api/fuelup 2']);
+    const fuel = await (await Queue.open(dbName)).list();
+    expect(fuel.map((e) => [e.input.vehicleId, e.status])).toEqual([
+      [2, 'synced'],
+      [1, 'queued']
+    ]);
     // The POST reached the server, so its attempt is not refunded; the row
     // stays queued for the next run (where replay dedupe catches it).
     const [odo] = await (await OdometerQueue.open(dbName)).list();
     expect(odo).toMatchObject({ status: 'queued', attempts: 1 });
     vi.restoreAllMocks();
+  });
+
+  it("a row left queued holds its vehicle's later rows until it syncs; other vehicles drain (H1)", async () => {
+    const q = await Queue.open(dbName);
+    const oq = await OdometerQueue.open(dbName);
+    // Tap order: Equip the trailer, fill up, a reading on another vehicle,
+    // then Unequip the trailer.
+    vi.spyOn(Date, 'now').mockReturnValueOnce(1_000);
+    await oq.enqueue({
+      ...odoInput,
+      odometer: 45300,
+      setEquipped: { equipmentId: 7, equipped: true },
+      clientSubmissionId: 'equip'
+    });
+    vi.spyOn(Date, 'now').mockReturnValueOnce(2_000);
+    await q.enqueue({ ...baseInput, odometer: 45400 });
+    vi.spyOn(Date, 'now').mockReturnValueOnce(3_000);
+    await oq.enqueue({ ...odoInput, vehicleId: 2, odometer: 9000, clientSubmissionId: 'other' });
+    vi.spyOn(Date, 'now').mockReturnValueOnce(4_000);
+    await oq.enqueue({
+      ...odoInput,
+      odometer: 45500,
+      setEquipped: { equipmentId: 7, equipped: false },
+      clientSubmissionId: 'unequip'
+    });
+    vi.restoreAllMocks();
+
+    // Run 1: LubeLogger answers the Equip with a 503.
+    let equipStuck = true;
+    const sent: string[] = [];
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(init!.body as string);
+      sent.push(`${url} ${body.odometer}`);
+      const stuck = equipStuck && body.setEquipped?.equipped === true;
+      return new Response(JSON.stringify({ ok: true }), { status: stuck ? 503 : 200 });
+    }) as unknown as typeof globalThis.fetch;
+
+    await syncQueue(dbName);
+
+    // Neither the fill-up nor the Unequip jumped ahead of the stuck Equip —
+    // an Unequip landing first would be reversed when the Equip lands last.
+    expect(sent).toEqual(['/api/odometer 45300', '/api/odometer 9000']);
+    const odoRows = await oq.list();
+    expect(odoRows.map((e) => [e.input.clientSubmissionId, e.status, e.attempts])).toEqual([
+      ['equip', 'queued', 1],
+      ['other', 'synced', 1],
+      ['unequip', 'queued', 0]
+    ]);
+    expect((await q.list()).map((e) => [e.status, e.attempts])).toEqual([['queued', 0]]);
+
+    // Run 2: upstream is back — everything replays in tap order.
+    equipStuck = false;
+    sent.length = 0;
+    await syncQueue(dbName);
+
+    expect(sent).toEqual(['/api/odometer 45300', '/api/fuelup 45400', '/api/odometer 45500']);
+    expect((await oq.list()).every((e) => e.status === 'synced')).toBe(true);
+    expect((await q.list()).map((e) => e.status)).toEqual(['synced']);
+  });
+
+  it('a row dead-lettered at the attempt cap releases the hold in the same run', async () => {
+    const oq = await OdometerQueue.open(dbName);
+    const stuck = await oq.enqueue({ ...odoInput, clientSubmissionId: 'stuck' });
+    for (let i = 0; i < 5; i++) await oq.incrementAttempts(stuck);
+    await oq.enqueue({ ...odoInput, odometer: 45400, clientSubmissionId: 'next' });
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ ok: true }), { status: 200 })
+    );
+    globalThis.fetch = fetchMock as unknown as typeof globalThis.fetch;
+
+    await syncQueue(dbName);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await oq.list()).map((e) => e.status)).toEqual(['failed', 'synced']);
+  });
+
+  it('a network error holds the vehicle too (attempt refunded, later rows wait)', async () => {
+    const oq = await OdometerQueue.open(dbName);
+    await oq.enqueue({ ...odoInput, clientSubmissionId: 'a' });
+    await oq.enqueue({ ...odoInput, odometer: 45400, clientSubmissionId: 'b' });
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    globalThis.fetch = fetchMock as unknown as typeof globalThis.fetch;
+
+    await syncQueue(dbName);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await oq.list()).map((e) => [e.status, e.attempts])).toEqual([
+      ['queued', 0],
+      ['queued', 0]
+    ]);
   });
 });

@@ -394,8 +394,11 @@ preference from — see
 
 `syncQueue()` lives in `src/lib/client/sync-queue.ts` (extracted from the
 worker so it's unit-testable); the worker just imports and invokes it. It
-opens the IndexedDB queue, walks every `'queued'` row, and POSTs each one to
-`/api/fuelup` until the per-entry attempt cap (`5`) is hit. A module-level
+opens both IndexedDB queues, walks every `'queued'` row oldest first, and
+POSTs each one to `/api/fuelup` or `/api/odometer` until the per-entry
+attempt cap (`5`) is hit; a row left queued holds back its vehicle's later
+rows until the next run
+([per-vehicle hold](./offline-queue.md#per-vehicle-hold)). A module-level
 in-flight guard makes a second concurrent call a no-op, so the back-to-back
 `focus` + `visibilitychange` triggers below can't drain the queue twice at
 once.

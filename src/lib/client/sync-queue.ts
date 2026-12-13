@@ -9,14 +9,16 @@ import { loadPrefs, DEFAULT_PREFS } from './prefs';
 import type { FuelSubmissionInput, OdometerSubmissionInput } from '$lib/shared/types';
 
 /**
- * Drain the offline submission queue: walk every `'queued'` entry and POST it
- * to `/api/fuelup`, transitioning each on the response (2xx → synced,
- * 4xx → failed, 5xx/network → left queued). Only definitive server responses
- * consume the 5-attempt budget — a pure network error (offline, DNS fail)
- * reverts the pre-fetch bump, so resume triggers firing while offline can't
- * strand an entry. An entry seen at the cap transitions to `'failed'` so it's
- * visible in History. See `docs/technical/offline-queue.md` for the full
- * state machine.
+ * Drain the offline submission queues: walk every `'queued'` entry, oldest
+ * first, and POST it to `/api/fuelup` or `/api/odometer`, transitioning each
+ * on the response (2xx → synced, 4xx → failed, 5xx/network → left queued).
+ * An entry left queued holds back the rest of its vehicle's entries until the
+ * next run, so they never land out of order; other vehicles keep draining.
+ * Only definitive server responses consume the 5-attempt budget — a pure
+ * network error (offline, DNS fail) reverts the pre-fetch bump, so resume
+ * triggers firing while offline can't strand an entry. An entry seen at the
+ * cap transitions to `'failed'` so it's visible in History. See
+ * `docs/technical/offline-queue.md` for the full state machine.
  *
  * `dbName` overrides the IndexedDB database name (tests only); production
  * always uses the default `Queue.open()` database.
@@ -66,10 +68,20 @@ export async function syncQueue(dbName?: string, historyKeepPerVehicle?: number)
     ].filter((w) => w.entry.status === 'queued');
     work.sort((a, b) => a.entry.enqueuedAt - b.entry.enqueuedAt || a.entry.id - b.entry.id);
 
+    // Vehicles whose drain stopped this run. An entry still 'queued' after
+    // its turn (5xx, network error, storage error) holds back every later
+    // entry for its vehicle, fill-ups included: replaying them ahead of it
+    // would reorder that vehicle's history — and a stuck Equip / Unequip
+    // landing last would undo the taps made after it. They stay queued, in
+    // order, for the next run. Other vehicles keep draining.
+    const held = new Set<number>();
     for (const w of work) {
+      const vehicleId = w.entry.input.vehicleId;
+      if (held.has(vehicleId)) continue;
+      let outcome: ReplayOutcome = 'queued';
       // Each entry is isolated: if a storage write for one entry throws
       // (quota exceeded, database closed underneath), that entry stays as it
-      // is for the next run and the rest of the queue still replays.
+      // is for the next run (holding its vehicle) and the rest still replays.
       try {
         if (w.kind === 'fuel') {
           const fq = q;
@@ -81,7 +93,7 @@ export async function syncQueue(dbName?: string, historyKeepPerVehicle?: number)
           // before writing (day-later dedupe — the in-memory idempotency window
           // is 60 s and wiped on restart). Added at POST time only; the stored
           // entry keeps the unmodified user payload.
-          await replayEntry(
+          outcome = await replayEntry(
             fq,
             w.entry,
             '/api/fuelup',
@@ -122,7 +134,7 @@ export async function syncQueue(dbName?: string, historyKeepPerVehicle?: number)
           );
         } else if (oq) {
           const odq = oq;
-          await replayEntry(
+          outcome = await replayEntry(
             odq,
             w.entry,
             '/api/odometer',
@@ -139,8 +151,9 @@ export async function syncQueue(dbName?: string, historyKeepPerVehicle?: number)
           );
         }
       } catch {
-        // Leave this entry for the next sync; carry on with the others.
+        // Leave this entry for the next sync; carry on with other vehicles.
       }
+      if (outcome === 'queued') held.add(vehicleId);
     }
     // Bound the synced-history trail. The form's success path appends a
     // 'synced' row per submit, so without pruning every fillup ever made is
@@ -168,11 +181,15 @@ interface ReplayQueue {
   decrementAttempts(id: number): Promise<void>;
 }
 
+/** Where a replayed entry ended up — `'queued'` holds its vehicle (syncQueue). */
+type ReplayOutcome = 'synced' | 'failed' | 'queued';
+
 /**
  * Replay one queued entry and transition it on the response — the state
  * machine both queues share (docs/technical/offline-queue.md):
  * 2xx → `onSuccess` (marks synced), 4xx → failed, 5xx → left queued,
  * network error → attempt reverted, 5-attempt cap → dead-lettered as failed.
+ * Returns the entry's resulting status.
  */
 async function replayEntry(
   q: ReplayQueue,
@@ -180,13 +197,13 @@ async function replayEntry(
   url: string,
   body: unknown,
   onSuccess: (res: Response) => Promise<void>
-): Promise<void> {
+): Promise<ReplayOutcome> {
   if (entry.attempts >= 5) {
     // Dead-letter the capped entry instead of skipping it: a silently
     // skipped row reads 'queued' forever but never replays — invisible
     // to both the UI and the user. 'failed' surfaces it in History.
     await q.markFailed(entry.id, 'max attempts');
-    return;
+    return 'failed';
   }
   await q.incrementAttempts(entry.id);
   let res: Response;
@@ -206,12 +223,15 @@ async function replayEntry(
     // Only the fetch sits in this try: a storage error AFTER the POST
     // reached the server is not a network failure and must not refund it.
     await q.decrementAttempts(entry.id);
-    return;
+    return 'queued';
   }
   if (res.ok) {
     await onSuccess(res);
-  } else if (res.status >= 400 && res.status < 500) {
-    await q.markFailed(entry.id, `${res.status}`);
+    return 'synced';
   }
-  // else: leave queued for next sync
+  if (res.status >= 400 && res.status < 500) {
+    await q.markFailed(entry.id, `${res.status}`);
+    return 'failed';
+  }
+  return 'queued'; // 5xx: leave queued for next sync
 }

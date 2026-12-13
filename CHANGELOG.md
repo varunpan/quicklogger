@@ -59,10 +59,18 @@ All notable changes to this project are documented here. Format roughly follows 
   `/api/odometer` reuses them. No behaviour change; the existing tests are
   unchanged.
 - **Queue replay is sturdier, for fill-ups too.** One entry's storage error
-  (quota exceeded, database closed) no longer ends the whole sync run — the
-  remaining entries still replay. And a storage error after a replay POST
-  reached the server no longer refunds that attempt as if the network had
-  failed; only a failed `fetch` does.
+  (quota exceeded, database closed) no longer ends the whole sync run — other
+  vehicles' entries still replay (that vehicle's later entries wait; see
+  below). And a storage error after a replay POST reached the server no
+  longer refunds that attempt as if the network had failed; only a failed
+  `fetch` does.
+- **A vehicle's queued entries replay strictly in order, fill-ups included.**
+  An entry that can't sync yet (LubeLogger answering 5xx, no network, a
+  storage error) now holds back that vehicle's later fill-ups and readings
+  until the next sync, instead of letting them replay ahead of it. A stuck
+  Equip could otherwise land last and undo an Unequip tapped after it. Other
+  vehicles keep draining, and an entry that keeps failing is still marked
+  failed after 5 attempts.
 - History's footer now reads "Only fillups and odometer readings logged
   through this PWA appear here."
 
