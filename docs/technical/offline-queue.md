@@ -157,6 +157,13 @@ codebase (verified in `src/service-worker.ts`). Instead:
      belt-and-suspenders for desktop/Android multi-window where a tab can
      become visible without firing `focus`.
 
+  The same module exports `requestSync()`, which posts the same message
+  (one shared builder, so the two can't drift) and is a no-op when no SW
+  controls the page. `/odometer` calls it right after a reading was queued
+  behind entries still waiting for its vehicle
+  ([`odometer-entry.md`](./odometer-entry.md) step 7), so the backlog drains
+  without waiting for the next resume.
+
 The SW's `message` handler matches `data.type === 'sync-queue'` and
 calls `event.waitUntil(syncQueue(undefined, data.historyKeepPerVehicle))`
 — `historyKeepPerVehicle` rides in on the message itself; see

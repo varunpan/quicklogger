@@ -37,6 +37,10 @@ All notable changes to this project are documented here. Format roughly follows 
   equipment list and last odometer keeps the page usable with no signal; if
   the list has never loaded, the reading asks LubeLogger to include whatever
   is marked equipped. History shows odometer readings alongside fill-ups.
+  While a vehicle still has entries waiting to sync, a new reading or Equip /
+  Unequip — even online — queues behind them ("Queued behind earlier entries
+  — will sync in order") and asks the service worker to drain now, instead
+  of jumping ahead of them.
 - **History shows which equipment a fill-up counted toward.** A synced
   fill-up made while a trailer was Equipped reads "with Off-road trailer".
   The label comes from LubeLogger's own odometer record for that fill-up

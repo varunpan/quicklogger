@@ -3,7 +3,8 @@
   import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
   import { submitOdometer, ApiError } from '$lib/client/api';
-  import { OdometerQueue } from '$lib/client/idb';
+  import { OdometerQueue, Queue } from '$lib/client/idb';
+  import { requestSync } from '$lib/client/sync-trigger';
   import { genUuid } from '$lib/client/uuid';
   import { savePrefs } from '$lib/client/prefs';
   import Icon from '$lib/client/Icon.svelte';
@@ -117,15 +118,77 @@
     }
   }
 
+  /** Does this vehicle have entries (readings or fill-ups) still waiting to
+   *  sync? False when IndexedDB is unavailable — nothing can be queued then. */
+  async function hasQueuedEntries(vehicleId: number): Promise<boolean> {
+    const waiting = (rows: { input: { vehicleId: number }; status: string }[]) =>
+      rows.some((e) => e.status === 'queued' && e.input.vehicleId === vehicleId);
+    try {
+      const oq = await OdometerQueue.open();
+      try {
+        if (waiting(await oq.list())) return true;
+      } finally {
+        oq.close();
+      }
+      const q = await Queue.open();
+      try {
+        return waiting(await q.list());
+      } finally {
+        q.close();
+      }
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Queue the reading for the service worker to replay, then reset and land
+   * on /history (renders from IndexedDB, so the Queued badge is visible
+   * offline) — same flow as the fuel form. An Equip / Unequip queues as ONE
+   * row (reading + Equipped change), so both land together and in the order
+   * tapped; the page shows it as pending.
+   */
+  async function queueLocally(input: OdometerSubmissionInput, names: string[], text: string) {
+    try {
+      const oq = await OdometerQueue.open();
+      try {
+        await oq.enqueue(input, 'queued', names);
+      } finally {
+        oq.close();
+      }
+      toast = { kind: 'queued', text };
+      notes = '';
+      odometerEdited = false;
+      // eslint-disable-next-line svelte/no-navigation-without-resolve
+      void goto(`/history?vehicleId=${input.vehicleId}`).catch(() => {});
+    } catch {
+      toast = {
+        kind: 'error',
+        text: "Couldn't save — device storage unavailable. This reading was NOT saved."
+      };
+    }
+  }
+
   /**
    * Send one reading — a plain Log, or an Equip / Unequip — and land like a
    * logged fill-up: /maintenance when it reached LubeLogger; queued for the SW
    * to replay and /history (Queued badge, works offline) on a network error
-   * or 5xx; a "Submission rejected" toast on a 4xx.
+   * or 5xx — or straight away, with no POST, while earlier entries for the
+   * vehicle are still waiting; a "Submission rejected" toast on a 4xx.
    */
   async function send(input: OdometerSubmissionInput, names: string[], okText: string) {
     const vehicleId = input.vehicleId;
     toast = null;
+    // Earlier entries for this vehicle still waiting to sync go first. A POST
+    // now would land this reading ahead of them — and a waiting Equip /
+    // Unequip replaying afterwards would undo the Equipped change made here.
+    // Queue behind them instead (the SW replays a vehicle's entries in
+    // order) and ask the SW to drain straight away.
+    if (await hasQueuedEntries(vehicleId)) {
+      await queueLocally(input, names, 'Queued behind earlier entries — will sync in order');
+      requestSync();
+      return;
+    }
     try {
       await submitOdometer(input);
       toast = { kind: 'success', text: okText };
@@ -144,29 +207,8 @@
         toast = { kind: 'error', text: `Submission rejected: ${(err as Error).message}` };
         return;
       }
-      // Network error / 5xx: queue it for the service worker to replay, then
-      // reset and land on /history (renders from IndexedDB, so the Queued
-      // badge is visible offline) — same flow as the fuel form. An Equip /
-      // Unequip queues as ONE row (reading + Equipped change), so both land
-      // together and in the order tapped; the page shows it as pending.
-      try {
-        const oq = await OdometerQueue.open();
-        try {
-          await oq.enqueue(input, 'queued', names);
-        } finally {
-          oq.close();
-        }
-        toast = { kind: 'queued', text: 'Saved locally — will sync when online' };
-        notes = '';
-        odometerEdited = false;
-        // eslint-disable-next-line svelte/no-navigation-without-resolve
-        void goto(`/history?vehicleId=${vehicleId}`).catch(() => {});
-      } catch {
-        toast = {
-          kind: 'error',
-          text: "Couldn't save — device storage unavailable. This reading was NOT saved."
-        };
-      }
+      // Network error / 5xx: queue it for the service worker to replay.
+      await queueLocally(input, names, 'Saved locally — will sync when online');
     }
   }
 

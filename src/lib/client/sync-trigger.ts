@@ -16,6 +16,28 @@ export interface SyncTriggerDeps {
 }
 
 /**
+ * The `sync-queue` message. The drain runs in the service worker, which has
+ * no localStorage — the user's history-retention preference rides in on the
+ * message (read fresh per message so a Settings change applies without a
+ * reload). Sanitation happens in syncQueue; garbage falls back to the
+ * default there. Shared by the triggers and `requestSync` so they can't drift.
+ */
+function syncMessage() {
+  return { type: 'sync-queue', historyKeepPerVehicle: loadPrefs().historyKeepPerVehicle };
+}
+
+/**
+ * Ask the controlling service worker to drain the offline queues now — e.g.
+ * right after a submit was queued behind entries still waiting to sync. A
+ * safe no-op when no service worker controls the page (first visit, no SW
+ * support).
+ */
+export function requestSync(): void {
+  if (typeof navigator === 'undefined') return;
+  navigator.serviceWorker?.controller?.postMessage(syncMessage());
+}
+
+/**
  * Wire the offline-queue flush triggers and return a cleanup function.
  *
  * Posts `{ type: 'sync-queue' }` to the controlling service worker whenever the
@@ -28,15 +50,7 @@ export interface SyncTriggerDeps {
 export function registerSyncTriggers(deps: SyncTriggerDeps): () => void {
   const { serviceWorker, window: win, document: doc } = deps;
 
-  // The drain runs in the service worker, which has no localStorage — the
-  // user's history-retention preference rides in on the message (read fresh
-  // per trigger so a Settings change applies without a reload). Sanitation
-  // happens in syncQueue; garbage falls back to the default there.
-  const trigger = () =>
-    serviceWorker.controller?.postMessage({
-      type: 'sync-queue',
-      historyKeepPerVehicle: loadPrefs().historyKeepPerVehicle
-    });
+  const trigger = () => serviceWorker.controller?.postMessage(syncMessage());
   const onVisible = () => {
     if (doc.visibilityState === 'visible') trigger();
   };

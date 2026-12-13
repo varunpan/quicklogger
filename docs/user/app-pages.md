@@ -122,8 +122,11 @@ current odometer are remembered from your last online visit, so readings
 still count toward what's Equipped with no signal. **Equip** and
 **Unequip** work offline too: the reading and the change are saved together,
 the item shows **waiting to sync**, later readings count toward it, and both
-reach LubeLogger in the order you tapped them. If the page has never been
-opened online on this phone, it says the equipment list isn't loaded yet,
+reach LubeLogger in the order you tapped them. While earlier entries for
+the vehicle are still waiting to sync, a new reading — even online — joins
+the queue behind them (amber "Queued behind earlier entries — will sync in
+order") and you land on **History**, so nothing jumps ahead of them. If
+the page has never been opened online on this phone, it says the equipment list isn't loaded yet,
 and anything marked **Equipped** in LubeLogger is attached when the reading
 syncs. Your LubeLogger API key
 needs edit access (the same key that logs fill-ups already has it).
