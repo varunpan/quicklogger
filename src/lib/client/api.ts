@@ -210,10 +210,12 @@ export async function listEquipment(vehicleId: number, fetchImpl = fetch): Promi
   return res.json();
 }
 
+/** `equipmentError` is set when an Equip / Unequip's reading was logged but
+ *  LubeLogger refused the Equipped change (see /api/odometer). */
 export async function submitOdometer(
   input: OdometerSubmissionInput,
   fetchImpl = fetch
-): Promise<{ ok: true; recordId: number | null }> {
+): Promise<{ ok: true; recordId: number | null; equipmentError?: string }> {
   const res = await fetchImpl('/api/odometer', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

@@ -52,7 +52,9 @@
       toast = null;
     });
   });
-  let toast = $state<{ kind: 'success' | 'queued' | 'error'; text: string } | null>(null);
+  let toast = $state<{ kind: 'success' | 'queued' | 'warning' | 'error'; text: string } | null>(
+    null
+  );
 
   // Live connectivity for the offline banner + button label — same wiring as
   // the Log Fuel form.
@@ -190,8 +192,16 @@
       return;
     }
     try {
-      await submitOdometer(input);
-      toast = { kind: 'success', text: okText };
+      const result = await submitOdometer(input);
+      // Equip / Unequip whose reading was logged but whose Equipped change
+      // LubeLogger refused: still a logged reading (History records it as
+      // synced), but say the flag didn't change.
+      toast = result.equipmentError
+        ? {
+            kind: 'warning',
+            text: `Logged ${formatOdometer(String(input.odometer))} ${DIST_UNIT}, but Equipped wasn't changed: ${result.equipmentError}`
+          }
+        : { kind: 'success', text: okText };
       savePrefs({ lastVehicleId: vehicleId });
       // Local history trail for /history, like the fuel form's synced row.
       await recordSynced(input, names);
@@ -473,7 +483,7 @@
       role={toast.kind === 'error' ? 'alert' : 'status'}
       class="mt-4 rounded-xl px-4 py-3 text-sm"
       class:bg-emerald-600={toast.kind === 'success'}
-      class:bg-amber-600={toast.kind === 'queued'}
+      class:bg-amber-600={toast.kind === 'queued' || toast.kind === 'warning'}
       class:bg-rose-600={toast.kind === 'error'}
     >
       {toast.text}
