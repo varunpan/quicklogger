@@ -57,11 +57,10 @@
     showOwnCancel = true,
     showOwnDone = true,
     showOwnReset = true,
-    // eslint-disable-next-line no-useless-assignment -- $bindable() is the unbound fallback; the mirror $effect writes `rect` out through this binding, which ESLint can't see.
+    // $bindable() with no fallback: the mirror $effect writes rect / zoom / pan
+    // out through these bindings.
     liveRect = $bindable(),
-    // eslint-disable-next-line no-useless-assignment -- mirror $effect writes through these bindings; ESLint can't see it.
     liveZoom = $bindable(),
-    // eslint-disable-next-line no-useless-assignment -- mirror $effect writes through these bindings; ESLint can't see it.
     livePan = $bindable()
   }: Props = $props();
 

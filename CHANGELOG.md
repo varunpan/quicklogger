@@ -84,6 +84,18 @@ All notable changes to this project are documented here. Format roughly follows 
 
 ### Fixed
 
+- **Dependency security sweep (in-range).** Clears a critical `cross-spawn`
+  advisory (command injection, Windows-only, dev tooling), the `minimatch`
+  DoS advisories reached through ESLint and typescript-eslint, and an
+  `@sveltejs/adapter-node` crash when proxying certain requests (`5.5.8`).
+  Also takes the rest of `npm outdated`'s Wanted column (`@sveltejs/kit`
+  2.70.4, `svelte` 5.60.2, `vite` 8.4.1, `vitest` 5.1.2, `@playwright/test`
+  1.65.2, `eslint` 10.16.0, Tailwind 4.3.5 and friends), raising the
+  `package.json` floors to match. `prettier-plugin-svelte` stays on 4.1.1:
+  4.2 reformats inline markup in a way that changes rendered spacing (it
+  broke the fuel form's "+300 mi this tank" line). The remaining
+  `@sveltejs/kit` advisories are fixed only in SvelteKit 3.
+
 ### Tests
 
 - Route tests for `/api/vehicle/equipment` and `/api/odometer`,
