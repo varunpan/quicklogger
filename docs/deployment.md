@@ -291,9 +291,18 @@ event-loop DoS, reached through Tailwind, PostCSS, `css-tree` and the coverage
 reporter) and `vite` 8.3.0–8.3.2, whose bundled `launch-editor` carried three
 advisories. Both fixes (`1.2.2`, `8.3.5`) sat inside the existing caret ranges,
 so an in-range lockfile refresh cleared them with no override.
+v0.4.0's in-range sweep cleared a critical `cross-spawn` advisory (Windows-only
+command injection), the `minimatch` DoS advisories under ESLint and
+typescript-eslint, and an `@sveltejs/adapter-node` proxying crash (`5.5.8`).
 
-`npm audit` currently reports **0 vulnerabilities**, and no advisory is
-knowingly deferred. Dependabot will open PRs as further upstream fixes land.
+`npm audit` currently reports **1 high and 1 low**, both in `@sveltejs/kit`
+2.x. The high ([GHSA-3r8g-jcqq-3p5j](https://github.com/advisories/GHSA-3r8g-jcqq-3p5j))
+is a DoS in remote-function `form` parsing, and its companions cover
+`query.batch` collisions, `use:enhance` redirects and a prerender cache-control
+XSS. quicklogger uses none of those features, but there is no 2.x backport:
+the fix is SvelteKit 3 (with `adapter-node` 6). Until that migration lands,
+the CI audit gate fails. Dependabot will open PRs as further upstream fixes
+land.
 
 **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for three
 ecosystems: `npm` (deps), `docker` (base image), and `github-actions`
