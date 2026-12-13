@@ -99,7 +99,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
       local.odometer,
       vehicle.id,
       // Fresh list: only still-queued taps apply. Snapshot (offline): taps
-      // made after it was saved apply too, synced or not.
+      // that synced after it was saved apply too.
       equipment !== null ? Infinity : (snapshot?.equipmentSavedAt ?? 0)
     ),
     equipmentKnown: knownEquipment !== null,

@@ -36,6 +36,15 @@ export interface QueueEntry {
    * a muted "Skipped" badge.
    */
   deduped?: boolean;
+  /**
+   * When the row became `'synced'` (ms epoch): set by `markSynced`, or at
+   * insert by `enqueue(…, 'synced')`. `enqueuedAt` is when the user tapped,
+   * which can be long before a queued row syncs; consumers that compare a
+   * row with a list fetched from LubeLogger need the sync time. Optional (no
+   * IDB version bump) — rows synced before it existed fall back to
+   * `enqueuedAt`.
+   */
+  syncedAt?: number;
 }
 
 /** One odometer-only entry (`/odometer`). Same row shape and status machine
@@ -53,6 +62,8 @@ export interface OdometerQueueEntry {
   equipmentNames?: string[];
   /** Same meaning as `QueueEntry.deduped`. */
   deduped?: boolean;
+  /** Same meaning as `QueueEntry.syncedAt`. */
+  syncedAt?: number;
 }
 
 /** Fields every queue row shares — what the generic queue operations touch. */
@@ -64,6 +75,7 @@ interface BaseEntry {
   enqueuedAt: number;
   lastError?: string;
   deduped?: boolean;
+  syncedAt?: number;
 }
 
 const STORE = 'pendingSubmissions';
@@ -97,7 +109,22 @@ class RecordQueue<E extends BaseEntry> {
   ) {}
 
   protected async add(entry: Omit<E, 'id'>): Promise<number> {
-    return (await this.db.add(this.store, entry)) as number;
+    // A row recorded as already synced (the form's success path) synced now.
+    const row = entry.status === 'synced' ? { ...entry, syncedAt: entry.enqueuedAt } : entry;
+    return (await this.db.add(this.store, row)) as number;
+  }
+
+  /** Transition a row to `'synced'`, stamping when (`syncedAt`). `deduped` is
+   *  only ever set, never cleared: an ordinary sync leaves the field absent
+   *  rather than writing `deduped: false` onto every row. `fn` adds the
+   *  queue's own fields. */
+  protected markSyncedWith(id: number, deduped?: boolean, fn?: (e: E) => void): Promise<void> {
+    return this.update(id, (e) => {
+      e.status = 'synced';
+      e.syncedAt = Date.now();
+      if (deduped) e.deduped = true;
+      fn?.(e);
+    });
   }
 
   protected async update(id: number, fn: (e: E) => void): Promise<void> {
@@ -179,12 +206,8 @@ export class Queue extends RecordQueue<QueueEntry> {
   }
 
   markSynced(id: number, converted?: ConvertedSnapshot, deduped?: boolean): Promise<void> {
-    return this.update(id, (e) => {
-      e.status = 'synced';
+    return this.markSyncedWith(id, deduped, (e) => {
       if (converted) e.converted = converted;
-      // Only ever set, never cleared: an ordinary sync leaves the field absent
-      // rather than writing `deduped: false` onto every row.
-      if (deduped) e.deduped = true;
     });
   }
 }
@@ -219,9 +242,6 @@ export class OdometerQueue extends RecordQueue<OdometerQueueEntry> {
   }
 
   markSynced(id: number, deduped?: boolean): Promise<void> {
-    return this.update(id, (e) => {
-      e.status = 'synced';
-      if (deduped) e.deduped = true;
-    });
+    return this.markSyncedWith(id, deduped);
   }
 }

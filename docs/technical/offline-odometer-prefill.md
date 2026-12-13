@@ -35,10 +35,12 @@ version stays at `1`.
 directly, plus an optional third `converted: ConvertedSnapshot` argument —
 the server-derived `{ cost, currency }` snapshot (see
 [`offline-queue.md`](./offline-queue.md) for `ConvertedSnapshot`).
-`Queue.markSynced(id: number, converted?: ConvertedSnapshot)` transitions
-an existing entry to `'synced'`, optionally attaching that same snapshot;
-used by the replay loop after a successful replay POST. `markSynced` is a
-no-op when the id doesn't exist (matches `markFailed` semantics).
+`Queue.markSynced(id: number, converted?: ConvertedSnapshot, deduped?)`
+transitions an existing entry to `'synced'`, optionally attaching that same
+snapshot, and stamps `syncedAt` (when it synced — `enqueue(…, 'synced')`
+stamps it at insert); used by the replay loop after a successful replay
+POST. `markSynced` is a no-op when the id doesn't exist (matches
+`markFailed` semantics).
 
 Two writers create `'synced'` rows:
 

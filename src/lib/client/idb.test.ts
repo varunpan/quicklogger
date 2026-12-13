@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { openDB } from 'idb';
 import { Queue, OdometerQueue, ODOMETER_DB_SUFFIX } from './idb';
 import type { FuelSubmissionInput } from '$lib/shared/types';
@@ -62,6 +62,25 @@ describe('Queue', () => {
     await q.markSynced(entry.id);
     const [after] = await q.list();
     expect(after.status).toBe('synced');
+  });
+
+  it('markSynced stamps when the row synced (M1)', async () => {
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(1_000);
+    const id = await q.enqueue(baseInput);
+    now.mockReturnValue(5_000);
+    await q.markSynced(id);
+    now.mockRestore();
+    const [entry] = await q.list();
+    expect(entry).toMatchObject({ enqueuedAt: 1_000, syncedAt: 5_000 });
+  });
+
+  it('enqueue stamps syncedAt for a row recorded as synced, not for a queued one', async () => {
+    await q.enqueue(baseInput, 'synced');
+    await q.enqueue(baseInput);
+    const [synced, queued] = await q.list();
+    expect(synced.syncedAt).toBe(synced.enqueuedAt);
+    expect(queued.syncedAt).toBeUndefined();
   });
 
   it('markSynced is a no-op for an unknown id', async () => {
@@ -183,6 +202,17 @@ describe('OdometerQueue', () => {
     const rb = rows.find((r) => r.id === b)!;
     expect(ra).toMatchObject({ status: 'failed', lastError: '400', attempts: 1 });
     expect(rb).toMatchObject({ status: 'synced', deduped: true });
+  });
+
+  it('markSynced stamps when the row synced (M1)', async () => {
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(1_000);
+    const id = await oq.enqueue(odoInput);
+    now.mockReturnValue(5_000);
+    await oq.markSynced(id);
+    now.mockRestore();
+    const [e] = await oq.list();
+    expect(e).toMatchObject({ status: 'synced', enqueuedAt: 1_000, syncedAt: 5_000 });
   });
 
   it('pruneSynced keeps the newest N synced rows per vehicle and never prunes queued', async () => {
