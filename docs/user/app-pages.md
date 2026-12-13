@@ -113,7 +113,9 @@ box asks you to confirm with **Submit anyway** — same as a fill-up.
 
 After **Log odometer**, **Equip** or **Unequip**, a green toast confirms the
 reading and you land on **Maintenance**, just like after a fill-up,
-so any service the new miles just made due shows up.
+so any service the new miles just made due shows up. If LubeLogger logged
+the reading but refused to change **Equipped**, the toast is amber and says
+so — the reading still counts.
 
 Works offline, like Log Fuel: the button reads **Save offline**, the
 reading is queued on the device, you land on **History** with an amber

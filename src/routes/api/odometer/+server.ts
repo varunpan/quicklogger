@@ -108,19 +108,37 @@ export function _findReplayMatch(
   return ties.find((r) => r.notes.trim() === want.notes);
 }
 
-/** Equip / Unequip's second half: set the item's Equipped flag. Returns the
- *  updated item for the response, or nothing for a plain reading. */
+/**
+ * Equip / Unequip's second half, run once the reading is upstream: set the
+ * item's Equipped flag. Returns the updated item for the response, or nothing
+ * for a plain reading. A LubeLogger 4xx here comes back as `equipmentError`
+ * rather than an error status: the reading IS logged, so "Submission
+ * rejected" (or a queued row marked failed) would misreport it, and a retry
+ * can't succeed anyway. A 5xx / network failure is rethrown (→ 502) so a
+ * queued row stays queued and its replay's dedupe retries just the flag.
+ */
 async function applyEquipped(
   input: OdometerSubmissionInput,
-  client: LubeLoggerClient
-): Promise<{ equipment?: Equipment }> {
+  client: LubeLoggerClient,
+  logger: Logger
+): Promise<{ equipment?: Equipment; equipmentError?: string }> {
   if (!input.setEquipped) return {};
-  const equipment = await client.setEquipmentEquipped(
-    input.vehicleId,
-    input.setEquipped.equipmentId,
-    input.setEquipped.equipped
-  );
-  return { equipment };
+  try {
+    const equipment = await client.setEquipmentEquipped(
+      input.vehicleId,
+      input.setEquipped.equipmentId,
+      input.setEquipped.equipped
+    );
+    return { equipment };
+  } catch (err) {
+    if (!(err instanceof LubeLoggerError) || err.status >= 500) throw err;
+    logger.warn('odometer logged, but LubeLogger refused the Equipped change', {
+      vehicleId: input.vehicleId,
+      equipmentId: input.setEquipped.equipmentId,
+      status: err.status
+    });
+    return { equipmentError: err.message };
+  }
 }
 
 async function submitToLubeLogger(
@@ -138,16 +156,15 @@ async function submitToLubeLogger(
 
     // Read what's upstream before writing: the records give the trip start
     // (and the replay match); the equipment list resolves "include whatever
-    // is equipped" for a reading queued before the page ever saw the list.
+    // is equipped" for a reading queued before the page ever saw the list,
+    // and lets an Equip / Unequip check its item is on this vehicle.
     // Never write on uncertainty — 503 keeps a queued entry 'queued'.
     let records: OdometerRecord[];
-    let equipped: number[] = [];
+    let equipmentList: Equipment[] = [];
     try {
       records = await client.listOdometerRecords(input.vehicleId);
-      if (input.includeEquipped === true) {
-        equipped = (await client.listEquipment(input.vehicleId))
-          .filter((e) => e.isEquipped)
-          .map((e) => e.id);
+      if (input.includeEquipped === true || input.setEquipped) {
+        equipmentList = await client.listEquipment(input.vehicleId);
       }
     } catch (err) {
       // A 4xx (revoked key, no access to the vehicle) will never succeed on a
@@ -161,6 +178,10 @@ async function submitToLubeLogger(
       return fail(503, 'could not read odometer records from LubeLogger — retry later');
     }
 
+    const equipped =
+      input.includeEquipped === true
+        ? equipmentList.filter((e) => e.isEquipped).map((e) => e.id)
+        : [];
     const equipmentIds = [...new Set([...(input.equipmentIds ?? []), ...equipped])];
     const notes = input.notes?.trim() ?? '';
 
@@ -182,9 +203,18 @@ async function submitToLubeLogger(
         });
         // The reading landed earlier; an Equip / Unequip may still owe its
         // flag change (it failed after the write, or the SW died in between).
-        const equipment = await applyEquipped(input, client);
+        const equipment = await applyEquipped(input, client, logger);
         return ok({ ok: true, recordId: match.id, deduped: true, ...equipment });
       }
+    }
+
+    // Equip / Unequip on an item that isn't on this vehicle (deleted or moved
+    // in LubeLogger since the page loaded): refuse before writing the
+    // reading, so the pair never lands half done. (A replay whose reading is
+    // already upstream was handled above — its flag error is reported, not
+    // failed.)
+    if (input.setEquipped && !equipmentList.some((e) => e.id === input.setEquipped!.equipmentId)) {
+      return fail(404, `equipment ${input.setEquipped.equipmentId} is not on this vehicle`);
     }
 
     const { recordId } = await client.addOdometerRecord(input.vehicleId, {
@@ -194,10 +224,11 @@ async function submitToLubeLogger(
       notes: notes || undefined,
       equipmentIds
     });
-    // Equip / Unequip: the reading is in; now the flag. A failure here maps
-    // like any upstream error (5xx → 502 keeps a queued row queued), and the
-    // replay's dedupe then skips the reading and retries just the flag.
-    const equipment = await applyEquipped(input, client);
+    // Equip / Unequip: the reading is in; now the flag. A 5xx here maps like
+    // any upstream error (502 keeps a queued row queued, and the replay's
+    // dedupe then skips the reading and retries just the flag); a 4xx comes
+    // back as `equipmentError` on a 200 — see applyEquipped.
+    const equipment = await applyEquipped(input, client, logger);
     return ok({ ok: true, recordId: recordId ?? null, ...equipment });
   } catch (err) {
     if (err instanceof LubeLoggerError) {

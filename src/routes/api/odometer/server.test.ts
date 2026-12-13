@@ -351,12 +351,65 @@ describe('POST /api/odometer — Equip / Unequip (setEquipped)', () => {
     expect(puts[0]).toMatchObject({ id: '7', isEquipped: 'True', notes: 'keep me', tags: 'x' });
   });
 
-  it('if the flag fails after the reading landed, returns 502 so the queue retries', async () => {
-    stubEquip({ putStatus: 500 });
+  it('if the flag fails with a 5xx after the reading landed, returns 502 so the queue retries', async () => {
+    const { order } = stubEquip({ putStatus: 500 });
     const res = await POST(
       postEvent(valid({ equipmentIds: [], setEquipped: { equipmentId: 7, equipped: true } }))
     );
     expect(res.status).toBe(502);
+    expect(order).toEqual(['add', 'put']);
+  });
+
+  it('refuses an item that is not on the vehicle with a 404, before writing anything (L1)', async () => {
+    const { order } = stubEquip();
+    const res = await POST(
+      postEvent(valid({ equipmentIds: [], setEquipped: { equipmentId: 9, equipped: true } }))
+    );
+    expect(res.status).toBe(404);
+    expect(order).toEqual([]); // no reading written, no flag touched
+  });
+
+  it('if LubeLogger refuses the flag (4xx) after the reading landed, still 200 with equipmentError (L1)', async () => {
+    // The reading is in LubeLogger: a 4xx here would show "Submission
+    // rejected" (and fail a queued row) for a reading that was logged.
+    const { order } = stubEquip({ putStatus: 400 });
+    const res = await POST(
+      postEvent(valid({ equipmentIds: [], setEquipped: { equipmentId: 7, equipped: true } }))
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({ ok: true, recordId: 50 });
+    expect(body.equipmentError).toMatch(/400/);
+    expect(body.equipment).toBeUndefined();
+    expect(order).toEqual(['add', 'put']);
+  });
+
+  it('a deduped replay whose flag is refused (4xx) is still 200, with equipmentError (L1)', async () => {
+    upstream.use(
+      http.get(RECORDS, () =>
+        HttpResponse.json([
+          rec({ id: 41, date: '2026-11-12', odometer: 45320, notes: 'Equipped Trailer' })
+        ])
+      ),
+      http.get(EQUIPMENT, () => HttpResponse.json([EQUIP_RAW])),
+      http.put('http://lubelog:8080/api/vehicle/equipmentrecords/update', () =>
+        HttpResponse.json({ success: false, message: 'Access Denied' })
+      )
+    );
+    const res = await POST(
+      postEvent(
+        valid({
+          equipmentIds: [],
+          notes: 'Equipped Trailer',
+          setEquipped: { equipmentId: 7, equipped: true },
+          queueReplay: true
+        })
+      )
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({ ok: true, recordId: 41, deduped: true });
+    expect(body.equipmentError).toMatch(/Access Denied/);
   });
 
   it('a replay whose reading already landed skips the write and just sets the flag', async () => {

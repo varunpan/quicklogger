@@ -15,6 +15,10 @@ All notable changes to this project are documented here. Format roughly follows 
   odometer entered (Equip: without the item, closing miles it didn't
   travel; Unequip: with it) and then flips the item's Equipped flag in
   LubeLogger, so putting equipment on and off never needs LubeLogger's UI.
+  An item no longer on the vehicle is refused before anything is written;
+  if LubeLogger refuses the flag after the reading is logged, an amber toast
+  says the reading was logged but Equipped wasn't changed, rather than
+  reporting the reading as rejected.
   Reading and flag travel as one request — and one queued row offline — so
   Equip / Unequip work with no signal too, show as "waiting to sync", and
   replay in the order tapped, ahead of later fill-ups. The odometer
