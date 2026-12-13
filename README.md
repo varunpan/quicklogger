@@ -213,7 +213,7 @@ The app ships a single runtime npm `dependency` — `rotating-file-stream` (log 
 |                              | [`eslint-plugin-svelte`](https://sveltejs.github.io/eslint-plugin-svelte/) ^3.23 + [`svelte-eslint-parser`](https://github.com/sveltejs/svelte-eslint-parser) ^1.9                 | Svelte ESLint integration                                                                            |
 |                              | [`typescript-eslint`](https://typescript-eslint.io) ^8.72                                                                                                                          | TypeScript-aware ESLint rules                                                                        |
 |                              | [`prettier`](https://prettier.io) ^3.9 + [`prettier-plugin-svelte`](https://github.com/sveltejs/prettier-plugin-svelte) ^4.1                                                       | Code formatter                                                                                       |
-| **Runtime**                  | `node:24.22.1-alpine` (Docker)                                                                                                                                                     | Dockerfile switches to the unprivileged `node` user (UID 1000) via `USER node` before the app starts |
+| **Runtime**                  | `node:24.24.0-alpine` (Docker)                                                                                                                                                     | Dockerfile switches to the unprivileged `node` user (UID 1000) via `USER node` before the app starts |
 
 ### Setup
 

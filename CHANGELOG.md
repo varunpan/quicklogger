@@ -95,6 +95,10 @@ All notable changes to this project are documented here. Format roughly follows 
   4.2 reformats inline markup in a way that changes rendered spacing (it
   broke the fuel form's "+300 mi this tank" line). The remaining
   `@sveltejs/kit` advisories are fixed only in SvelteKit 3.
+- **The image now runs Node 24.24.0**, the 2026-12-07 Node security release
+  (it also carries the 2026-11-10 one, 24.22.3). It was pinned at six days
+  old, one day short of the usual 7-day cooldown, deliberately, because it is
+  a security release.
 
 ### Tests
 

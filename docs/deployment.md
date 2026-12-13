@@ -3,7 +3,7 @@
 ## Image build
 
 Multi-stage `Dockerfile` produces a slim runtime image based on
-`node:24.22.1-alpine` — an exact Node version, pinned on purpose (see
+`node:24.24.0-alpine` — an exact Node version, pinned on purpose (see
 § _Vulnerability scanning_):
 
 1. `deps` — installs production + dev deps from lockfile with
@@ -208,7 +208,7 @@ Alpine's package index, so OpenSSL (`libssl3`/`libcrypto3`) and
 friends can ship with already-fixed CVEs. The runtime stage runs
 `apk upgrade --no-cache` at build time to pull these up to the latest
 Alpine patch. **Base-image policy: an exact Node version, LTS majors only.**
-Every `FROM` line pins the full version (`node:24.22.1-alpine`), so
+Every `FROM` line pins the full version (`node:24.24.0-alpine`), so
 Dependabot's `docker` ecosystem opens a PR for each 24.x patch or minor
 release. Odd-numbered Node majors are never LTS — node 25 reached EOL on
 2026-06-01, months before Dependabot proposed it — so `.github/dependabot.yml`
