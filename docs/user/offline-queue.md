@@ -53,7 +53,9 @@ can try again.)
 Readings from **Log Odometer** queue and sync exactly like fill-ups — same
 banner, same **Save offline** button, same Queued / Failed / Skipped badges
 on History (odometer rows carry an extra blue **Odometer** badge and the
-equipment they were logged with). They sync in the same pass as fill-ups.
+equipment they were logged with). They sync in the same pass as fill-ups,
+in the order you made them: if one can't get through yet, that vehicle's
+later entries wait behind it rather than landing out of order.
 
 ## The History page — what queued submissions look like
 

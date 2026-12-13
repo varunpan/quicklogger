@@ -28,16 +28,16 @@ Source: `src/lib/client/idb.ts`.
 
 ### Row shape (`QueueEntry`)
 
-| Field        | Type                               | Notes                                                                                                                                                                                                                                                                                                      |
-| ------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`         | `number`                           | Auto-assigned by IndexedDB on insert.                                                                                                                                                                                                                                                                      |
-| `input`      | `FuelSubmissionInput`              | The unmodified user payload (see `src/lib/shared/types.ts`).                                                                                                                                                                                                                                               |
-| `status`     | `'queued' \| 'failed' \| 'synced'` | See state machine below.                                                                                                                                                                                                                                                                                   |
-| `attempts`   | `number`                           | Counts replay attempts that reached a server. Bumped before each fetch, reverted only when the `fetch` itself throws (a storage error after the POST reached the server keeps the bump). Hard cap of `5`. A storage error on one entry leaves it for the next run without stopping the others.             |
-| `enqueuedAt` | `number` (ms epoch)                | Set by `enqueue()` via `Date.now()`.                                                                                                                                                                                                                                                                       |
-| `lastError`  | `string` (optional)                | Populated by `markFailed` with the response status.                                                                                                                                                                                                                                                        |
-| `converted`  | `ConvertedSnapshot` (optional)     | Server-derived `{ cost, currency }` snapshot saved onto the row at sync time (`markSynced` / the form's success-path `enqueue`) so `/history` can render the converted cost fully offline. Not part of `FuelSubmissionInput` — it is not user input. See [`fillup-unit-price.md`](./fillup-unit-price.md). |
-| `deduped`    | `boolean` (optional)               | Set (literal `true`, never `false`) by `markSynced` when the replay response carried `deduped: true` — the record was already upstream and the server skipped the write. The row still ends `'synced'`; `/history` renders a muted **Skipped** badge. See [Replay dedupe](#replay-dedupe).                 |
+| Field        | Type                               | Notes                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | `number`                           | Auto-assigned by IndexedDB on insert.                                                                                                                                                                                                                                                                                                                                                                                 |
+| `input`      | `FuelSubmissionInput`              | The unmodified user payload (see `src/lib/shared/types.ts`).                                                                                                                                                                                                                                                                                                                                                          |
+| `status`     | `'queued' \| 'failed' \| 'synced'` | See state machine below.                                                                                                                                                                                                                                                                                                                                                                                              |
+| `attempts`   | `number`                           | Counts replay attempts that reached a server. Bumped before each fetch, reverted only when the `fetch` itself throws (a storage error after the POST reached the server keeps the bump). Hard cap of `5`. A storage error on one entry leaves it for the next run; like any entry left `'queued'`, it holds back its vehicle's later entries ([Per-vehicle hold](#per-vehicle-hold)), and other vehicles still drain. |
+| `enqueuedAt` | `number` (ms epoch)                | Set by `enqueue()` via `Date.now()`.                                                                                                                                                                                                                                                                                                                                                                                  |
+| `lastError`  | `string` (optional)                | Populated by `markFailed` with the response status.                                                                                                                                                                                                                                                                                                                                                                   |
+| `converted`  | `ConvertedSnapshot` (optional)     | Server-derived `{ cost, currency }` snapshot saved onto the row at sync time (`markSynced` / the form's success-path `enqueue`) so `/history` can render the converted cost fully offline. Not part of `FuelSubmissionInput` — it is not user input. See [`fillup-unit-price.md`](./fillup-unit-price.md).                                                                                                            |
+| `deduped`    | `boolean` (optional)               | Set (literal `true`, never `false`) by `markSynced` when the replay response carried `deduped: true` — the record was already upstream and the server skipped the write. The row still ends `'synced'`; `/history` renders a muted **Skipped** badge. See [Replay dedupe](#replay-dedupe).                                                                                                                            |
 
 The `QueueStatus` union is exported from `idb.ts`:
 
@@ -99,7 +99,9 @@ Transitions, with code refs:
 transition, but the attempt is consumed (the server was reached). Network
 errors during replay (the `catch` in `syncQueue`) also leave the entry
 `'queued'`, and additionally **revert the attempt bump** — see the
-per-entry loop below.
+per-entry loop below. Either way, an entry still `'queued'` after its turn
+holds back the rest of its vehicle's entries until the next run — see
+[Per-vehicle hold](#per-vehicle-hold).
 
 ### What the form does after a successful enqueue
 
@@ -183,19 +185,21 @@ idempotency window is the backstop for any duplicate that still slips through
 
 ### Per-entry loop
 
-For every entry returned by `Queue.list()`:
+Both queues' rows (`Queue.list()` and `OdometerQueue.list()`) are merged and
+sorted oldest first (`enqueuedAt`, ties by `id`). For each one:
 
-1. **Skip** if `entry.status !== 'queued'`. (Synced and failed rows are
-   ignored.)
+1. **Skip** if `entry.status !== 'queued'` (synced and failed rows are
+   ignored), or if an earlier entry for the same vehicle is still
+   `'queued'` this run ([Per-vehicle hold](#per-vehicle-hold)).
 2. **Dead-letter** if `entry.attempts >= 5`: `Queue.markFailed(id, 'max attempts')`,
    no fetch. The attempt cap is a hard 5 and isn't user-configurable.
 3. `Queue.incrementAttempts(id)` is called **before** the fetch — if the
    POST itself crashes the SW mid-flight, the persisted bump still
    advances the counter (crash-loop protection).
-4. `POST /api/fuelup` with `application/json` body = the stored
-   `FuelSubmissionInput` **plus `queueReplay: true`** (added at POST time
-   only — the stored entry keeps the unmodified user payload). See
-   [Replay dedupe](#replay-dedupe) below.
+4. `POST /api/fuelup` (odometer rows: `POST /api/odometer`) with
+   `application/json` body = the stored input **plus `queueReplay: true`**
+   (added at POST time only — the stored entry keeps the unmodified user
+   payload). See [Replay dedupe](#replay-dedupe) below.
 5. Branching on the response:
    - `res.ok` (2xx) → `Queue.markSynced(entry.id, snapshot, deduped)`, where `snapshot`
      is `{ cost, currency }` — **both** read from the response body
@@ -221,7 +225,26 @@ For every entry returned by `Queue.list()`:
    responses count against the cap.
 
 There is no exponential backoff between retries. Each `sync-queue`
-message walks the whole queue once.
+message walks the whole queue once, oldest first.
+
+### Per-vehicle hold
+
+An entry that ends its turn still `'queued'` — a 5xx, a network error, or
+a storage error inside its step (the per-entry `catch`) — stops its
+vehicle's drain for the rest of the run: every later entry for that
+vehicle, fill-ups and odometer readings alike, is skipped and stays
+`'queued'`, in order, for the next run. Other vehicles keep draining.
+
+Without the hold, later entries would replay ahead of the stuck one. That
+reorders the vehicle's history in LubeLogger, and for Equip / Unequip it
+is wrong outright: a stuck Equip whose flag change lands _after_ a later
+Unequip leaves the item Equipped — the reverse of what the user tapped.
+
+The hold doesn't change the attempt budget: the stuck entry is still the
+first one tried on every run, so a row that keeps getting a definitive 5xx
+is dead-lettered at the 5-attempt cap as before, and its vehicle's later
+entries replay in that same run. Synced, failed and dead-lettered entries
+never hold anything back.
 
 ### Replay dedupe
 
@@ -284,7 +307,8 @@ they live in a separate database, `quicklogger-odometer` (version 1, store
 to the old version to close, and v1 connections in the wild (old-build tabs,
 the outgoing SW) never do, so a bump could hang both queues. Both databases
 share one queue implementation (`RecordQueue`), and `syncQueue` drains them
-together in the order entries were made through one `replayEntry` state
+together in the order entries were made (with the
+[per-vehicle hold](#per-vehicle-hold)) through one `replayEntry` state
 machine. Details: [`odometer-entry.md`](./odometer-entry.md).
 
 The v0.1.3 `'synced'` status addition was **not** a version bump.
