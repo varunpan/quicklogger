@@ -5,7 +5,9 @@ import { resolveSelectedVehicle } from '$lib/client/vehicle-resolve';
 import { loadOdometerSnapshot, saveOdometerSnapshot } from '$lib/client/odometer-snapshot';
 import { Queue, OdometerQueue, type OdometerQueueEntry, type QueueEntry } from '$lib/client/idb';
 import { applyPendingEquipment, type EquipmentView } from '$lib/client/equipment-state';
+import { loadOcrAvailability } from '$lib/client/ocr-availability';
 import type { Vehicle } from '$lib/server/lubelogger';
+import type { OcrMode } from '$lib/shared/types';
 
 /** This device's queue rows (odometer readings and fill-ups); empty when
  *  IndexedDB is unavailable or on the server. */
@@ -78,13 +80,17 @@ export const load: PageLoad = async ({ fetch, url }) => {
       equipment: [] as EquipmentView[],
       equipmentKnown: false,
       lastOdometer: null as number | null,
-      error: 'no-vehicle' as const
+      error: 'no-vehicle' as const,
+      ocrEnabled: false,
+      ocrModes: [] as OcrMode[],
+      ocrChainTimeoutMs: undefined as number | undefined
     };
   }
 
-  const [equipment, info] = await Promise.all([
+  const [equipment, info, ocr] = await Promise.all([
     listEquipment(vehicle.id, fetch).catch(() => null),
-    getVehicleInfo(vehicle.id, fetch).catch(() => null)
+    getVehicleInfo(vehicle.id, fetch).catch(() => null),
+    loadOcrAvailability(fetch)
   ]);
 
   // Fresh upstream values overwrite the snapshot; the snapshot is only read
@@ -123,6 +129,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
     ),
     equipmentKnown: knownEquipment !== null,
     lastOdometer,
-    error: equipment === null ? 'unreachable' : (null as string | null)
+    error: equipment === null ? 'unreachable' : (null as string | null),
+    ...ocr
   };
 };

@@ -58,6 +58,7 @@ All notable changes to this project are documented here. Format roughly follows 
   (a reading logged twice, or a fill-up's auto-inserted record) counts as
   before it, so the new record is a zero-length trip and no miles are
   credited twice — the same order LubeLogger's own recalculate uses.
+- **Log Odometer reads the odometer from a photo.** The same "Odometer photo" button as Log Fuel: snap the dash, check the reading, tap Use. The photo is attached to the LubeLogger odometer record (untick "Attach photo" to skip it); readings saved offline go without the photo.
 
 ### Changed
 

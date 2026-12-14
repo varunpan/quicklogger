@@ -8,7 +8,7 @@ one OCR provider is configured.
 |                          | Pump mode                                                      | Odometer mode                                                                                                                                                                 |
 | ------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **What it reads**        | Volume + Cost (+ price/unit) from the pump display             | Mileage from your odometer or a phone app showing it                                                                                                                          |
-| **Where the chip lives** | Top of the form, in the capture row under the vehicle picker   | Same — the capture row holds both photo pills                                                                                                                                 |
+| **Where the chip lives** | Top of the form, in the capture row under the vehicle picker   | Same — the capture row holds both photo pills. Also on Log Odometer (v0.4.0+), see [below](#on-log-odometer-v040)                                                             |
 | **What `[Use]` fills**   | Volume, Volume unit (Gal/L), Cost                              | Odometer                                                                                                                                                                      |
 | **Safety check**         | Cross-field consistency (cost ≈ volume × price/unit within 5%) | Relative-range vs your last fillup (a reading **below** your last is flagged here; a jump of more than 2,000 in your distance unit — mi or km — is checked at submit instead) |
 
@@ -282,11 +282,44 @@ right at the pump, the photo's date is today, the form's date is today, and
 there's nothing useful to say. The chip only appears when the photo is
 either older than today or has no date at all.
 
-The prefill only runs for the **pump photo** input, not the odometer photo
-— odometer captures are almost always taken at the pump anyway.
+On Log Fuel the prefill only runs for the **pump photo** input, not the
+odometer photo — odometer captures there are almost always taken at the pump
+anyway. On Log Odometer the odometer photo is the only one, so it sets the
+date (v0.4.0+).
 
 If you don't like the prefilled date, just edit the Date field. The chip
 disappears the moment you change the value.
+
+## On Log Odometer (v0.4.0+)
+
+Log Odometer has the same **Odometer photo** button, just under the vehicle
+card. Like on Log Fuel, it's only there when OCR is set up for odometer photos.
+
+1. Tap **Odometer photo**, snap the dash (or pick a photo), crop or rotate if
+   you need to, and tap **Send for OCR**.
+2. Check the blue _Detected: 45,412 mi_ card and tap **Use**. The reading goes
+   into Odometer, and **Log odometer**, **Equip** and **Unequip** unlock.
+   **Discard** leaves the field as it was.
+3. If the reading is **lower than your last reading**, you get the amber card
+   instead. **Use anyway** fills it in and counts as your "yes, I meant that",
+   so there's no second **Submit anyway** box after it.
+
+The photo goes onto the LubeLogger odometer record:
+
+- Once you've sent a photo, an **Attach photo to this record** checkbox shows
+  above **Log odometer**. It's on by default; untick it to log without the
+  photo. The photo rides on whatever you tap next — **Log odometer**, **Equip**
+  or **Unequip**.
+- If the photo can't be attached, the reading still logs and the toast says
+  "Logged — but the photo couldn't be attached."
+- **Offline** (or when the reading queues behind earlier entries), the reading
+  is saved without the photo: "Saved locally — photo not attached." or "Queued
+  behind earlier entries — photo not attached."
+- The button still shows offline, but a read needs a connection — without
+  one you get an OCR error toast (usually "OCR failed (network)"), and you
+  type the reading instead.
+- The photo is dropped once the reading is logged or saved, and when you
+  switch vehicles.
 
 ## Tips & gotchas
 

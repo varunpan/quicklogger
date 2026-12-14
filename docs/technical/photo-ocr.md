@@ -3,9 +3,12 @@
 ## Overview
 
 Pump-display and odometer reading via vision LLM. User taps a camera
-chip on the main form, photographs the pump or odometer, and the
-relevant fields are pre-filled via a confirm chip with `[Use]` /
-`[Discard]` actions. Opt-in: at least one of the four provider slots
+chip, photographs the pump or odometer, and the relevant fields are
+pre-filled via a confirm chip with `[Use]` / `[Discard]` actions. Two
+pages carry the chips: **Log Fuel** (`/`, pump and odometer) and, since
+v0.4.0, **Log Odometer** (`/odometer`, odometer only — see
+[`odometer-entry.md` § Photo OCR](./odometer-entry.md#photo-ocr-v040)).
+Opt-in: at least one of the four provider slots
 must be configured — `ollama-local` (`OLLAMA_VISION_URL`), `openrouter`
 (`OPENROUTER_API_KEY`), `ollama-cloud` (`OLLAMA_CLOUD_API_KEY`), or
 `openai-compatible` (`OPENAI_COMPATIBLE_URL` + `_API_KEY` + `_MODEL`);
@@ -230,6 +233,13 @@ cropPan)` before the unchanged `displayToSource` — zoom enters the math in
   triggers from the original v0.2.0 layout were removed — the trigger
   no longer needs to sit next to the field it fills, since the labels
   ("Pump display photo", "Odometer photo") are self-describing.
+- [`src/routes/odometer/+page.ts`](../../src/routes/odometer/+page.ts) /
+  [`+page.svelte`](../../src/routes/odometer/+page.svelte) (v0.4.0) — the
+  same probe (`loadOcrAvailability`) and the same odometer chip, cards,
+  date cue and attach toggle on Log Odometer. The relative check runs
+  against the page's `lastOdometer` (also the `lastOdometerMi` hint)
+  instead of a last fill-up. Details:
+  [`odometer-entry.md` § Photo OCR](./odometer-entry.md#photo-ocr-v040).
 - [`src/lib/client/exif.ts`](../../src/lib/client/exif.ts) — pure
   hand-rolled EXIF parser for JPEG (APP1 marker walk) and HEIC (ISO BMFF
   `meta`/`iinf`/`iloc` walk). Public API: `readPhotoDate(file)` returns
