@@ -84,6 +84,11 @@ Log an odometer reading **without a fill-up**, and keep track of miles on
 your **Equipment** — a trailer, a roof tent, a bike rack, a set of tires —
 without opening LubeLogger.
 
+- **Odometer photo** (when [photo OCR](photo-ocr.md#on-log-odometer-v040)
+  is set up) — snap the dash, check the reading, tap **Use** to fill the
+  Odometer field. The photo is attached to the LubeLogger record unless you
+  untick **Attach photo to this record**; a reading saved offline goes
+  without it.
 - **Odometer** — starts filled with the vehicle's current mileage from
   LubeLogger, greyed with a `prefilled` badge. Type the new reading; a
   `+220 mi since last reading` line shows the distance. Buttons stay

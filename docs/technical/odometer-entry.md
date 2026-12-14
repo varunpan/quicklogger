@@ -30,8 +30,9 @@ math stays upstream.
 - `src/lib/client/api.ts` — `listEquipment` and `submitOdometer` wrappers.
 - `src/lib/client/equipment-state.ts` — `applyPendingEquipment`: shows queued Equip / Unequip rows as already applied (`pending`).
 - `src/lib/client/sync-trigger.ts` — `requestSync()`: asks the service worker to drain now, after a reading queued behind earlier entries.
-- `src/routes/odometer/+page.ts` — loader: resolve vehicle → `listEquipment` + `getVehicleInfo` in parallel → `{ vehicle, equipment, lastOdometer, error }`.
-- `src/routes/odometer/+page.svelte` — the form.
+- `src/routes/odometer/+page.ts` — loader: resolve vehicle → `listEquipment` + `getVehicleInfo` + `loadOcrAvailability` in parallel → `{ vehicle, equipment, lastOdometer, error, ocrEnabled, ocrModes, ocrChainTimeoutMs }`.
+- `src/routes/odometer/+page.svelte` — the form, including the odometer photo chip (§ [Photo OCR](#photo-ocr-v040)).
+- `src/lib/client/odometer-photo.ts` — `queuedText` / `loggedToast`: the queued and logged toast copy, with and without a photo.
 - `src/routes/+layout.svelte` — `Log Odometer` drawer nav item (between Log Fuel and History).
 - `src/routes/vehicles/+page.svelte` — `odometer` entry in the picker `RETURN_TO` allowlist.
 
@@ -78,6 +79,57 @@ Persistence:
 8. Submit → `POST /api/odometer` (with a `clientSubmissionId`) → the server reads the vehicle's odometer records, works out the trip start, and calls `addOdometerRecord` (JSON variant of `odometerrecords/add`). A submit carrying a photo is multipart (a `payload` JSON part + `odometerImage`); the server uploads the photo after the replay dedupe and the Equip / Unequip 404 check, right before the write, and passes it as `files` — a photo that won't attach never fails the reading, it just adds `photoWarning` to the 200 ([`attach-ocr-photo.md` § Odometer records](./attach-ocr-photo.md#odometer-records-log-odometer-v040)). On success: green toast naming the equipment, a `'synced'` row in `pendingOdometer` (History trail), `savePrefs({ lastVehicleId })`, then `/maintenance` — the same landing as a logged fill-up, so a reminder the new distance tipped into due shows straight away.
 9. On a network error or 5xx: enqueue as `'queued'`, amber toast, land on `/history` (renders from IndexedDB, so the Queued badge is visible offline). A 4xx is a red "Submission rejected" toast and is not queued. The SW drains both queues in one `syncQueue` run, in the order entries were made (`enqueuedAt`), through one shared `replayEntry`. An entry left `'queued'` (5xx, network error, storage error) holds back its vehicle's later entries — fill-ups too — until the next run, so a stuck Equip / Unequip can't land after, and undo, the taps made after it; other vehicles keep draining ([`offline-queue.md` § Per-vehicle hold](./offline-queue.md#per-vehicle-hold)).
 
+### Photo OCR (v0.4.0)
+
+The same **Odometer photo** chip as Log Fuel, wired into this page. It's a
+copy of the fuel form's odometer half, not a shared component (sharing one
+would mean pulling it out of Log Fuel's form, where pump and odometer state
+are interleaved), so the classes and copy match Log Fuel's; the one wording
+change is "last fillup" → "last reading". OCR internals:
+[`photo-ocr.md`](./photo-ocr.md); the server side of the attach:
+[`attach-ocr-photo.md` § Odometer records](./attach-ocr-photo.md#odometer-records-log-odometer-v040).
+
+**State** (all page state, nothing persisted):
+
+| State                               | What it holds                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `odoModeEnabled` (derived)          | `data.ocrEnabled && data.ocrModes.includes('odometer')` — the chip and its file input render only then  |
+| `pendingCapture`                    | The buffered pick shown in `OcrPreview` (crop / rotate / retake)                                        |
+| `odoOcrPending`                     | A read is in flight: the chip shows a spinner and "Reading photo…" and is disabled                      |
+| `odoSuggestion` / `odoWarning`      | The blue **Use / Discard** card, or the amber **Use anyway / Dismiss** card for a lower reading         |
+| `attachOdometerBlob`                | The exact resized bytes sent to `/api/ocr`, kept for the attach                                         |
+| `attachPhoto`                       | The **Attach photo to this record** toggle; defaults on, shown only while `attachOdometerBlob` is set   |
+| `photoDateCue` / `photoDatePickSeq` | The `set from photo` / `no date in photo` cue under Date, and the last-pick-wins counter for EXIF reads |
+| `photoReadSeq`                      | Bumped whenever the photo state is cleared, so a read still in flight then lands nowhere                |
+
+**Lifecycle:**
+
+1. The loader probes `/api/ocr` with `loadOcrAvailability(fetch)`, in parallel with the equipment and vehicle-info reads. The no-vehicle branch returns OCR off.
+2. Tap the chip → the hidden `<input type="file" accept="image/*">` opens (any shown card is cleared first). A real pick drops the retained blob, buffers the file (`bufferPickedPhoto`; a degenerate pick or read error toasts "Couldn't read photo — try again"), opens `OcrPreview`, and reads the EXIF date from an independent copy (`exifFile`) — same rule and cue as Log Fuel's pump photo.
+3. **Send for OCR** → `resizeForOcr` → the blob is retained _before_ `postOcr(blob, 'odometer', …, data.lastOdometer ?? undefined, undefined, data.ocrChainTimeoutMs)`, so a misread photo is still attachable. The hint is the page's own last odometer (LubeLogger's figure, raised to any newer local reading), not a last fill-up.
+4. A reading below `data.lastOdometer` shows the amber card; anything else the blue one. A failed read shows `ocrErrorToast(err)`, the same toasts as Log Fuel.
+5. **Use** fills the field with the rounded reading as an edit (`odometerEdited = true`), which unlocks **Log odometer** and **Equip / Unequip**. **Use anyway** does the same and also sets `lowerAcknowledged = true`.
+6. `send()` takes the photo when `attachPhoto` is on and a blob is retained. With one, it posts `submitOdometerWithPhoto` (multipart); without, `submitOdometer` (JSON). Equip / Unequip go through `send()` too, so they carry the photo. `loggedToast` picks the toast: an Equipped refusal outranks a photo that wouldn't attach ("Logged — but the photo couldn't be attached.").
+
+**Clearing rules.** `clearPhotoState()` drops the suggestion, the warning,
+the retained blob and the date cue, sets the toggle back on, and bumps both
+counters. It runs after a logged reading, after a successful queue (offline,
+5xx, or queued behind earlier entries), and in the vehicle re-seed
+`$effect.pre`, so one reading's photo can't attach to the next, or to another
+vehicle. A read that is still in flight then (e.g. the drawer reuses the page
+for another vehicle mid-read) is dropped when it returns. A 4xx rejection
+keeps everything, so a retry still attaches.
+
+**Offline.** The chip stays enabled offline, as on Log Fuel; a read then fails
+with the usual OCR error toast. The service worker leaves POSTs alone, so the
+`/api/ocr` fetch just rejects and `ocrErrorToast` shows "OCR failed
+(network)" (or "OCR took too long" if a flaky connection runs out the clock).
+A reading that queues goes **text-only** — queued rows never carry image
+bytes, and nothing in IndexedDB or the service worker changed. With a photo
+staged, the toast says so: "Saved locally — photo not attached." or "Queued
+behind earlier entries — photo not attached." (`queuedText`); without one, the
+old texts are unchanged.
+
 ## Edge cases & invariants
 
 | Scenario                                                                                          | Behaviour                                                                                                                                               | Why                                                                                                                    |
@@ -104,6 +156,10 @@ Persistence:
 | Photo over `OCR_MAX_IMAGE_MB`, not an image, or its upload fails                                  | Reading written without it; 200 with `photoWarning`                                                                                                     | Same record-first rule as Log Fuel — a photo never costs the reading                                                   |
 | Photo on a deduped replay or a refused Equip / Unequip (404)                                      | Nothing uploaded                                                                                                                                        | The upload runs after those checks, so no orphan document is left in LubeLogger                                        |
 | Multipart with a missing / non-JSON / over-16 KiB `payload`                                       | 400, nothing uploaded or written                                                                                                                        | Malformed input — rejected before anything reaches LubeLogger                                                          |
+| Photo read below the last reading                                                                 | Amber OCR card; **Use anyway** fills it with no smart-check prompt                                                                                      | Use anyway is the acknowledgement (see Non-obvious decisions)                                                          |
+| Reading queues with a photo staged (offline, 5xx, queued behind)                                  | Queued text-only; "… — photo not attached." toast; photo state cleared                                                                                  | Queued rows never carry image bytes, same as Log Fuel                                                                  |
+| Vehicle changes on the reused page (or mid-read)                                                  | Card, retained photo and date cue dropped; a read still in flight is ignored when it returns                                                            | One vehicle's photo must never attach to another's reading                                                             |
+| 4xx rejection with a photo staged                                                                 | Photo state kept                                                                                                                                        | A retry still attaches it                                                                                              |
 
 ## Non-obvious decisions
 
@@ -117,4 +173,5 @@ Persistence:
 - **Replay dedupe asks "is everything this reading adds already there?"** — a same-reading record with our notes, and the same-reading records together carrying every item it credits. Date + odometer alone matched auto-inserted fill-up records and dropped real readings.
 - **Same 60 s duplicate guard as fuel.** `IdempotencyWindow` (`$lib/server/idempotency.ts`) is shared with `/api/fuelup`.
 - **"Log Odometer", not "Log Miles".** The label stays unit-neutral for km instances (#69); figures use `effectiveDistanceUnit()`.
+- **"Use anyway" counts as the acknowledgement.** The amber OCR card already asks "lower than last reading — use it anyway?", so tapping **Use anyway** sets `lowerAcknowledged = true` and the smart-check chip doesn't ask a second time. On Log Fuel the two checks are separate (the OCR card, then smart-check A at submit); here they'd be the same question twice in a row. Typing in the field afterwards clears the acknowledgement as usual.
 - **JSON variant of `odometerrecords/add`.** It binds `equipmentRecordId` (space-separated ids) the same as multipart, and it's the variant LubeLogger documents for nested fields. It binds `Files` too, so a photo rides in the same body (only sent when there is one).

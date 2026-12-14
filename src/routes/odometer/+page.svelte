@@ -2,16 +2,22 @@
   import { onMount, untrack } from 'svelte';
   import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
-  import { submitOdometer, ApiError } from '$lib/client/api';
+  import { submitOdometer, submitOdometerWithPhoto, postOcr, ApiError } from '$lib/client/api';
   import { OdometerQueue, Queue } from '$lib/client/idb';
   import { requestSync } from '$lib/client/sync-trigger';
   import { genUuid } from '$lib/client/uuid';
   import { savePrefs } from '$lib/client/prefs';
   import Icon from '$lib/client/Icon.svelte';
-  import type { OdometerSubmissionInput } from '$lib/shared/types';
+  import type { OdometerSubmissionInput, OcrOdometerResult } from '$lib/shared/types';
   import { formatOdometer, effectiveDistanceUnit } from '$lib/client/format';
   import { localIsoDate } from '$lib/client/smart-checks';
   import VehicleCard from '$lib/client/VehicleCard.svelte';
+  import OcrPreview from '$lib/client/OcrPreview.svelte';
+  import { ocrErrorToast } from '$lib/client/ocr-toast';
+  import { queuedText, loggedToast } from '$lib/client/odometer-photo';
+  import { resizeForOcr, type Rotation, type NormalizedRect } from '$lib/client/image';
+  import { bufferPickedPhoto, type BufferedPhoto } from '$lib/client/photo-buffer';
+  import { readPhotoDate, interpretPhotoDate, formatLocalDate } from '$lib/client/exif';
 
   let { data } = $props();
 
@@ -50,11 +56,32 @@
       lowerAcknowledged = false;
       notes = '';
       toast = null;
+      clearPhotoState();
     });
   });
   let toast = $state<{ kind: 'success' | 'queued' | 'warning' | 'error'; text: string } | null>(
     null
   );
+
+  // --- Photo OCR (v0.4.0) — Log Fuel's odometer chip: same flow and copy ---
+  const odoModeEnabled = $derived(data.ocrEnabled && data.ocrModes.includes('odometer'));
+  let odoOcrPending = $state(false);
+  let odoSuggestion = $state<OcrOdometerResult | null>(null);
+  // Only a backwards reading warns before Use — almost always a misread digit.
+  let odoWarning = $state<{ detected: number } | null>(null);
+  let cameraInput: HTMLInputElement | undefined = $state();
+  // The buffered pick, shown in the crop / rotate preview until sent.
+  let pendingCapture = $state<File | null>(null);
+  // The exact bytes sent to /api/ocr, kept in memory only, for the next Log /
+  // Equip / Unequip to attach. Never queued: a reading that queues goes
+  // text-only, as on Log Fuel.
+  let attachOdometerBlob = $state<Blob | null>(null);
+  let attachPhoto = $state(true);
+  // Photo-date cue under Date; last pick wins between racing EXIF reads.
+  let photoDateCue = $state<'set' | 'missing' | null>(null);
+  let photoDatePickSeq = 0;
+  // Bumped by clearPhotoState, so a read still in flight then lands nowhere.
+  let photoReadSeq = 0;
 
   // Live connectivity for the offline banner + button label — same wiring as
   // the Log Fuel form.
@@ -105,6 +132,148 @@
   // Disabled Equip / Unequip render grey (like a disabled Log odometer), not
   // faded blue, so it's obvious they need a reading first.
   const canEquip = $derived(canChangeEquipment && readingReady);
+
+  /**
+   * Drop the photo, its card and its date cue: after a reading is logged or
+   * queued, and on a vehicle switch, so it can't attach to the next reading
+   * or another vehicle. Not after a 4xx — a retry should still attach it.
+   */
+  function clearPhotoState() {
+    odoSuggestion = null;
+    odoWarning = null;
+    attachOdometerBlob = null;
+    attachPhoto = true;
+    photoDateCue = null;
+    photoDatePickSeq++; // invalidate any in-flight readPhotoDate
+    photoReadSeq++; // and any in-flight OCR read
+  }
+
+  // The retained blob is NOT cleared here: cancelling the picker fires no
+  // change event (or one with no file), and a reopen → cancel must keep a
+  // good photo. handleCamera clears it once a file is actually picked.
+  function openCamera() {
+    odoSuggestion = null;
+    odoWarning = null;
+    cameraInput?.click();
+  }
+
+  async function handleCamera(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const picked = input.files?.[0];
+    input.value = '';
+    if (!picked) return;
+    attachOdometerBlob = null; // a fresh pick supersedes the retained bytes
+    let buf: BufferedPhoto | null;
+    try {
+      buf = await bufferPickedPhoto(picked);
+    } catch {
+      buf = null;
+    }
+    if (!buf) {
+      toast = { kind: 'error', text: "Couldn't read photo — try again" };
+      return;
+    }
+    pendingCapture = buf.ocrFile;
+    // EXIF runs on its own copy so it never touches the OCR File's bytes
+    // (sharing one broke the OCR upload in Safari — see photo-buffer.ts).
+    void prefillDateFromPhoto(buf.exifFile);
+  }
+
+  // Same rule and cue as Log Fuel's pump photo. Any error reads as 'missing'
+  // and never affects the OCR read running alongside.
+  async function prefillDateFromPhoto(file: File) {
+    const seq = ++photoDatePickSeq;
+    try {
+      const photoDate = await readPhotoDate(file);
+      if (seq !== photoDatePickSeq) return; // a newer pick won
+      const result = interpretPhotoDate(photoDate, formatLocalDate(new Date()));
+      if (result.newIsoDate !== undefined) isoDate = result.newIsoDate;
+      photoDateCue = result.cue;
+    } catch {
+      if (seq !== photoDatePickSeq) return;
+      photoDateCue = 'missing';
+    }
+  }
+
+  async function runOcr(file: File, rotation: Rotation, crop: NormalizedRect | null) {
+    const seq = photoReadSeq;
+    odoOcrPending = true;
+    toast = null;
+    try {
+      const blob = await resizeForOcr(file, { rotation, crop });
+      if (seq !== photoReadSeq) return;
+      // Kept on send, not on success: a misread photo is still worth
+      // attaching. The latest send replaces it.
+      attachOdometerBlob = blob;
+      // The last reading anchors small vision models that drop a leading
+      // digit (see photo-ocr.md).
+      const result = await postOcr(
+        blob,
+        'odometer',
+        rotation,
+        crop,
+        data.lastOdometer ?? undefined,
+        undefined,
+        data.ocrChainTimeoutMs
+      );
+      if (seq !== photoReadSeq || result.mode !== 'odometer') return;
+      if (data.lastOdometer !== null && result.odometer < data.lastOdometer) {
+        odoSuggestion = null;
+        odoWarning = { detected: result.odometer };
+      } else {
+        odoSuggestion = result;
+        odoWarning = null;
+      }
+    } catch (err) {
+      if (seq === photoReadSeq) toast = ocrErrorToast(err);
+    } finally {
+      odoOcrPending = false;
+    }
+  }
+
+  function previewSubmit({ rotation, crop }: { rotation: Rotation; crop: NormalizedRect | null }) {
+    if (!pendingCapture) return;
+    const file = pendingCapture;
+    pendingCapture = null;
+    void runOcr(file, rotation, crop);
+  }
+
+  function previewCancel() {
+    pendingCapture = null;
+  }
+
+  function previewRetake() {
+    pendingCapture = null;
+    // A synchronous .click() from inside the modal-unmount frame is dropped
+    // silently on iOS Safari; defer it until the modal is gone.
+    queueMicrotask(() => cameraInput?.click());
+  }
+
+  function applyOcr() {
+    if (!odoSuggestion) return;
+    odometer = Math.round(odoSuggestion.odometer);
+    odometerEdited = true;
+    lowerAcknowledged = false;
+    odoSuggestion = null;
+  }
+
+  function discardOcr() {
+    odoSuggestion = null;
+  }
+
+  // "Use anyway" is the acknowledgement: the card already asked about the
+  // lower reading, so the smart-check chip doesn't ask a second time.
+  function useWarning() {
+    if (!odoWarning) return;
+    odometer = Math.round(odoWarning.detected);
+    odometerEdited = true;
+    lowerAcknowledged = true;
+    odoWarning = null;
+  }
+
+  function dismissWarning() {
+    odoWarning = null;
+  }
 
   /** Remember a logged reading on this device (History), like Log Fuel. */
   async function recordSynced(input: OdometerSubmissionInput, names: string[]) {
@@ -161,6 +330,8 @@
       toast = { kind: 'queued', text };
       notes = '';
       odometerEdited = false;
+      // The queued row is text-only; don't let the photo carry over.
+      clearPhotoState();
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       void goto(`/history?vehicleId=${input.vehicleId}`).catch(() => {});
     } catch {
@@ -177,9 +348,12 @@
    * to replay and /history (Queued badge, works offline) on a network error
    * or 5xx — or straight away, with no POST, while earlier entries for the
    * vehicle are still waiting; a "Submission rejected" toast on a 4xx.
+   * Carries the OCR photo (multipart) when one is retained and Attach is on;
+   * a queued reading goes without it, and its toast says so.
    */
   async function send(input: OdometerSubmissionInput, names: string[], okText: string) {
     const vehicleId = input.vehicleId;
+    const photo = attachPhoto ? attachOdometerBlob : null;
     toast = null;
     // Earlier entries for this vehicle still waiting to sync go first. A POST
     // now would land this reading ahead of them — and a waiting Equip /
@@ -187,26 +361,25 @@
     // Queue behind them instead (the SW replays a vehicle's entries in
     // order) and ask the SW to drain straight away.
     if (await hasQueuedEntries(vehicleId)) {
-      await queueLocally(input, names, 'Queued behind earlier entries — will sync in order');
+      await queueLocally(input, names, queuedText('behind', photo !== null));
       requestSync();
       return;
     }
     try {
-      const result = await submitOdometer(input);
+      const result = photo
+        ? await submitOdometerWithPhoto(input, photo)
+        : await submitOdometer(input);
       // Equip / Unequip whose reading was logged but whose Equipped change
       // LubeLogger refused: still a logged reading (History records it as
-      // synced), but say the flag didn't change.
-      toast = result.equipmentError
-        ? {
-            kind: 'warning',
-            text: `Logged ${formatOdometer(String(input.odometer))} ${DIST_UNIT}, but Equipped wasn't changed: ${result.equipmentError}`
-          }
-        : { kind: 'success', text: okText };
+      // synced), but say the flag didn't change. Likewise a photo that
+      // wouldn't attach.
+      toast = loggedToast(result, okText, `${formatOdometer(String(input.odometer))} ${DIST_UNIT}`);
       savePrefs({ lastVehicleId: vehicleId });
       // Local history trail for /history, like the fuel form's synced row.
       await recordSynced(input, names);
       notes = '';
       odometerEdited = false;
+      clearPhotoState();
       // Same landing as a logged fill-up: /maintenance, so any reminder the
       // new distance just tipped into due shows.
       // eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -218,7 +391,7 @@
         return;
       }
       // Network error / 5xx: queue it for the service worker to replay.
-      await queueLocally(input, names, 'Saved locally — will sync when online');
+      await queueLocally(input, names, queuedText('saved', photo !== null));
     }
   }
 
@@ -320,6 +493,94 @@
     </div>
   {/if}
 
+  {#if odoModeEnabled}
+    <div class="flex gap-2 mb-3">
+      <button
+        type="button"
+        class="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-300 bg-blue-600/15 border border-blue-500/35 rounded-full px-3 py-2"
+        aria-label="Read odometer from photo"
+        onclick={openCamera}
+        disabled={odoOcrPending}
+      >
+        {#if odoOcrPending}
+          <span
+            class="inline-block w-3 h-3 rounded-full border-2 border-blue-300/30 border-t-blue-300 animate-spin"
+            aria-hidden="true"
+          ></span>
+          <span class="truncate">Reading photo…</span>
+        {:else}
+          <Icon name="camera" />
+          <span class="truncate">Odometer photo</span>
+        {/if}
+      </button>
+      <input
+        bind:this={cameraInput}
+        type="file"
+        accept="image/*"
+        class="hidden"
+        onchange={handleCamera}
+      />
+    </div>
+
+    {#if odoSuggestion}
+      <div
+        class="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2.5 mb-2"
+        role="status"
+      >
+        <div class="flex items-start gap-2">
+          <Icon name="camera" class="text-blue-300 mt-0.5 shrink-0" />
+          <div class="text-xs text-blue-200 flex-1 leading-relaxed">
+            <span class="text-blue-300/70">Detected:</span>
+            <span class="font-semibold"
+              >{`${formatOdometer(String(odoSuggestion.odometer))} ${DIST_UNIT}`}</span
+            >
+          </div>
+        </div>
+        <div class="flex gap-2 mt-2 ml-6">
+          <button
+            type="button"
+            class="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-xs font-semibold"
+            onclick={applyOcr}>Use</button
+          >
+          <button
+            type="button"
+            class="text-zinc-400 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            onclick={discardOcr}>Discard</button
+          >
+        </div>
+      </div>
+    {/if}
+
+    {#if odoWarning}
+      <div
+        class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 mb-2"
+        role="alert"
+      >
+        <div class="flex items-start gap-2">
+          <Icon name="warning" class="text-amber-300 mt-0.5 shrink-0" />
+          <div class="text-xs text-amber-300 flex-1 leading-relaxed">
+            <span class="font-semibold"
+              >Detected: {formatOdometer(String(odoWarning.detected))} {DIST_UNIT}</span
+            >
+            — lower than last reading ({`${formatOdometer(String(data.lastOdometer ?? ''))} ${DIST_UNIT}`}).
+          </div>
+        </div>
+        <div class="flex gap-2 mt-2 ml-6">
+          <button
+            type="button"
+            class="bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            onclick={useWarning}>Use anyway</button
+          >
+          <button
+            type="button"
+            class="text-zinc-400 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            onclick={dismissWarning}>Dismiss</button
+          >
+        </div>
+      </div>
+    {/if}
+  {/if}
+
   <div class="grid grid-cols-2 gap-2 mb-3">
     <div class="field min-w-0">
       <label for="odo-only" class="field-label">Odometer</label>
@@ -357,7 +618,31 @@
     </div>
     <label class="field min-w-0">
       <span class="field-label">Date</span>
-      <input class="field-input min-w-0 appearance-none" type="date" bind:value={isoDate} />
+      <input
+        class="field-input min-w-0 appearance-none"
+        type="date"
+        bind:value={isoDate}
+        oninput={() => (photoDateCue = null)}
+      />
+      {#if photoDateCue === 'set'}
+        <div
+          class="rounded-lg border border-blue-500/30 bg-blue-500/10 px-2 py-1 mt-1 flex items-center gap-1.5"
+          role="status"
+          data-testid="photo-date-cue"
+        >
+          <Icon name="camera" size={12} class="text-blue-300 shrink-0" />
+          <span class="text-[11px] font-semibold text-blue-200">set from photo</span>
+        </div>
+      {:else if photoDateCue === 'missing'}
+        <div
+          class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 mt-1 flex items-center gap-1.5"
+          role="status"
+          data-testid="photo-date-cue"
+        >
+          <Icon name="warning" size={12} class="text-amber-300 shrink-0" />
+          <span class="text-[11px] font-semibold text-amber-300">no date in photo</span>
+        </div>
+      {/if}
     </label>
   </div>
 
@@ -469,6 +754,46 @@
     </div>
   {/if}
 
+  {#if attachOdometerBlob}
+    <button
+      type="button"
+      aria-pressed={attachPhoto}
+      class="flex items-center gap-3 w-full rounded-xl px-3 py-3 mb-3 bg-zinc-800/60 border border-zinc-700/60 text-left"
+      onclick={() => (attachPhoto = !attachPhoto)}
+    >
+      {#if attachPhoto}
+        <span
+          class="w-5 h-5 rounded-md bg-blue-600 flex items-center justify-center shrink-0"
+          aria-hidden="true"
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="white"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg
+          >
+        </span>
+      {:else}
+        <span
+          class="w-5 h-5 rounded-md border-2 border-zinc-600 bg-transparent shrink-0"
+          aria-hidden="true"
+        ></span>
+      {/if}
+      <span class="flex-1 min-w-0">
+        <span
+          class="block text-sm font-semibold"
+          class:text-zinc-100={attachPhoto}
+          class:text-zinc-300={!attachPhoto}>Attach photo to this record</span
+        >
+        <span class="block text-xs text-zinc-500 mt-0.5">Odometer photo from this session</span>
+      </span>
+    </button>
+  {/if}
+
   <button
     type="button"
     disabled={!canSubmit}
@@ -477,6 +802,16 @@
   >
     {submitting ? 'Logging…' : online ? 'Log odometer' : 'Save offline'}
   </button>
+
+  {#if pendingCapture}
+    <OcrPreview
+      file={pendingCapture}
+      mode="odometer"
+      onsubmit={previewSubmit}
+      oncancel={previewCancel}
+      onretake={previewRetake}
+    />
+  {/if}
 
   {#if toast}
     <div
