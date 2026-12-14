@@ -23,11 +23,8 @@ async function baseStubs(page: Page) {
   );
 }
 
-/** GET reports OCR on (or off); POST reads `odometer`, or waits for `hold`. */
-async function ocrStub(
-  page: Page,
-  opts: { enabled?: boolean; odometer?: number; hold?: Promise<void> } = {}
-) {
+/** GET reports OCR on (or off); POST reads `odometer`. */
+async function ocrStub(page: Page, opts: { enabled?: boolean; odometer?: number } = {}) {
   await page.route('**/api/ocr', async (route) => {
     if (route.request().method() === 'GET') {
       return route.fulfill({
@@ -37,7 +34,6 @@ async function ocrStub(
             : { enabled: true, modes: ['pump', 'odometer'] }
       });
     }
-    if (opts.hold) await opts.hold;
     return route.fulfill({ json: { mode: 'odometer', odometer: opts.odometer ?? 45412 } });
   });
 }
@@ -289,18 +285,44 @@ test('switching vehicle drops the photo', async ({ page }) => {
 
 test('a read still in flight when the vehicle changes is dropped', async ({ page }) => {
   await twoVehicleStubs(page);
-  let release = () => {};
-  const hold = new Promise<void>((r) => (release = r));
-  await ocrStub(page, { odometer: 88412, hold });
+  // Each read waits for its own release, so they can finish in a set order.
+  const releases: (() => void)[] = [];
+  await page.route('**/api/ocr', async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: { enabled: true, modes: ['odometer'] } });
+    }
+    await new Promise<void>((r) => releases.push(r));
+    return route.fulfill({ json: { mode: 'odometer', odometer: 88412 } });
+  });
   await gotoJeep(page);
 
   await readPhoto(page);
   const chip = page.getByRole('button', { name: 'Read odometer from photo' });
   await expect(chip).toBeDisabled();
+  await expect(chip).toContainText('Reading photo…');
   await switchToTruck(page);
-  release();
 
+  // The Jeep's read is still held, but the truck's chip is free.
   await expect(chip).toBeEnabled();
-  await expect(page.getByText('Detected:')).toHaveCount(0);
+  await expect(chip).toContainText('Odometer photo');
   await expect(attachButton(page)).toHaveCount(0);
+
+  // Start a read on the truck, then let the Jeep's read return first.
+  await readPhoto(page);
+  await expect(chip).toContainText('Reading photo…');
+  await expect.poll(() => releases.length).toBe(2);
+  const jeepResponse = page.waitForResponse('**/api/ocr');
+  releases[0]();
+  await jeepResponse;
+  // Proving an absence: give the stale result time to land if it were going to.
+  await page.waitForTimeout(300);
+  await expect(page.getByText('Detected:')).toHaveCount(0);
+  await expect(chip).toContainText('Reading photo…');
+
+  // The truck's own read still lands.
+  releases[1]();
+  await expect(page.getByRole('status').filter({ hasText: 'Detected:' })).toContainText(
+    '88,412 mi'
+  );
+  await expect(chip).toContainText('Odometer photo');
 });
