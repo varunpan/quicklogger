@@ -77,6 +77,16 @@ effective` log line is warmed at boot: `hooks.server.ts`'s
 lastPricePerUnit, timeoutMs)` (multipart POST; the client
   `AbortSignal.timeout` is the probe's `chainTimeoutMs + 10_000`,
   falling back to 90 s only when the probe supplied none).
+- [`src/lib/client/ocr-availability.ts`](../../src/lib/client/ocr-availability.ts) —
+  `loadOcrAvailability(fetch)`: the `/api/ocr` probe turned into
+  `{ ocrEnabled, ocrModes, ocrChainTimeoutMs }` (a failed probe or a
+  disabled backend gives `false / [] / undefined`; a missing, zero or
+  non-finite chain timeout becomes `undefined`). Both page loaders (Log
+  Fuel and Log Odometer) call it instead of carrying their own copy.
+- [`src/lib/client/ocr-toast.ts`](../../src/lib/client/ocr-toast.ts) —
+  `ocrErrorToast(err)`: maps an `OcrError` status (0 / 400 / 402 / 413 /
+  415 / 422 / 429 / 502 / 503, else "OCR failed (...)") to the error toast.
+  Shared by both pages.
 - [`src/lib/client/image.ts`](../../src/lib/client/image.ts) —
   `resizeForOcr(file, opts?)`. Long edge clamped to 1024 px, JPEG
   q=0.8, EXIF stripped by Canvas re-encode. Prefers

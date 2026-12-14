@@ -5,6 +5,7 @@ import {
   listEquipment,
   listOdometerRecords,
   submitOdometer,
+  submitOdometerWithPhoto,
   postOcr,
   getFx,
   lastFuelup,
@@ -301,6 +302,45 @@ describe('submitOdometer', () => {
         { vehicleId: 3, date: '2026-11-12', odometer: 1, clientSubmissionId: 'c2' },
         f as unknown as typeof fetch
       )
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('submitOdometerWithPhoto', () => {
+  const body = {
+    vehicleId: 3,
+    date: '2026-11-12',
+    odometer: 45320,
+    clientSubmissionId: 'c1'
+  };
+
+  it('posts multipart with the JSON payload and the photo', async () => {
+    const f = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ ok: true, recordId: 9 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        })
+    );
+    const photo = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+    const out = await submitOdometerWithPhoto(body, photo, f as unknown as typeof fetch);
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/odometer');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBeInstanceOf(FormData);
+    const fd = init.body as FormData;
+    expect(JSON.parse(fd.get('payload') as string)).toEqual(body);
+    const file = fd.get('odometerImage') as File;
+    expect(file).toBeInstanceOf(File);
+    expect(file.name).toBe('odometer.jpg');
+    expect(new Headers(init.headers).has('content-type')).toBe(false);
+    expect(out).toEqual({ ok: true, recordId: 9 });
+  });
+
+  it('throws ApiError on a non-ok response', async () => {
+    const f = vi.fn(async () => new Response('bad', { status: 413 }));
+    await expect(
+      submitOdometerWithPhoto(body, new Blob(['x']), f as unknown as typeof fetch)
     ).rejects.toBeInstanceOf(ApiError);
   });
 });

@@ -1,6 +1,7 @@
 import type { PageLoad } from './$types';
 import { browser } from '$app/environment';
-import { listVehicles, lastFuelup, getOcrStatus } from '$lib/client/api';
+import { listVehicles, lastFuelup } from '$lib/client/api';
+import { loadOcrAvailability } from '$lib/client/ocr-availability';
 import {
   resolveOfflineLastFillup,
   lastFuelupCacheKey,
@@ -8,7 +9,6 @@ import {
   type LastFillupSource
 } from '$lib/client/last-fillup';
 import { resolveSelectedVehicle } from '$lib/client/vehicle-resolve';
-import type { OcrMode, OcrStatus } from '$lib/shared/types';
 
 export const load: PageLoad = async ({ fetch, url }) => {
   const vehicles = await listVehicles(fetch).catch(() => []);
@@ -54,16 +54,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
     }
   }
 
-  const ocrStatus: OcrStatus = await getOcrStatus(fetch).catch(() => ({ enabled: false }));
-  const ocrEnabled = ocrStatus.enabled;
-  const ocrModes: OcrMode[] = ocrEnabled && ocrStatus.modes ? ocrStatus.modes : [];
-  const ocrChainTimeoutMs: number | undefined =
-    ocrEnabled &&
-    typeof ocrStatus.chainTimeoutMs === 'number' &&
-    Number.isFinite(ocrStatus.chainTimeoutMs) &&
-    ocrStatus.chainTimeoutMs > 0
-      ? ocrStatus.chainTimeoutMs
-      : undefined;
+  const { ocrEnabled, ocrModes, ocrChainTimeoutMs } = await loadOcrAvailability(fetch);
 
   return {
     vehicles,

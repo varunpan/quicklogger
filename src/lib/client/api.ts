@@ -210,17 +210,42 @@ export async function listEquipment(vehicleId: number, fetchImpl = fetch): Promi
   return res.json();
 }
 
+/** `photoWarning` is set when the reading was logged but the photo couldn't be
+ *  attached to the LubeLogger record (photo path only). */
+export type OdometerSubmitResult = {
+  ok: true;
+  recordId: number | null;
+  equipmentError?: string;
+  photoWarning?: string;
+};
+
 /** `equipmentError` is set when an Equip / Unequip's reading was logged but
  *  LubeLogger refused the Equipped change (see /api/odometer). */
 export async function submitOdometer(
   input: OdometerSubmissionInput,
   fetchImpl = fetch
-): Promise<{ ok: true; recordId: number | null; equipmentError?: string }> {
+): Promise<OdometerSubmitResult> {
   const res = await fetchImpl('/api/odometer', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input)
   });
+  await throwIfNotOk(res, 'odometer');
+  return res.json();
+}
+
+/** Same as submitOdometer, but multipart: `payload` is the JSON input and
+ *  `odometerImage` is the photo to attach. No content-type header, so the
+ *  browser sets the multipart boundary. */
+export async function submitOdometerWithPhoto(
+  input: OdometerSubmissionInput,
+  photo: Blob,
+  fetchImpl = fetch
+): Promise<OdometerSubmitResult> {
+  const fd = new FormData();
+  fd.set('payload', JSON.stringify(input));
+  fd.set('odometerImage', photo, 'odometer.jpg');
+  const res = await fetchImpl('/api/odometer', { method: 'POST', body: fd });
   await throwIfNotOk(res, 'odometer');
   return res.json();
 }
