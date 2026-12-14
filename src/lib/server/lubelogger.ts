@@ -396,10 +396,16 @@ export class LubeLoggerClient {
 
   /** Add an odometer-only record (no fuel). Returns the new record id. Only
    *  a 2xx JSON `success: true` counts as logged (see `expectSuccess`), so a
-   *  rejected record never looks like a logged one. */
+   *  rejected record never looks like a logged one.
+   *
+   *  `files` (from `uploadDocument`) go in the same JSON body, and only when
+   *  there's at least one: LubeLogger's JSON add binds them natively —
+   *  `OdometerController.cs` takes `[FromBody] OdometerRecordExportModel`,
+   *  which has `Files`, same as gasrecords/add. */
   async addOdometerRecord(
     vehicleId: number,
-    payload: AddOdometerRecordPayload
+    payload: AddOdometerRecordPayload,
+    files?: UploadedFile[]
   ): Promise<{ recordId?: number }> {
     const body = {
       date: payload.date,
@@ -407,7 +413,8 @@ export class LubeLoggerClient {
       notes: payload.notes ?? '',
       tags: payload.tags ?? '',
       initialOdometer: String(payload.initialOdometer),
-      equipmentRecordId: (payload.equipmentIds ?? []).join(' ')
+      equipmentRecordId: (payload.equipmentIds ?? []).join(' '),
+      ...(files && files.length > 0 ? { files } : {})
     };
     const res = await this.request(`/api/vehicle/odometerrecords/add?vehicleId=${vehicleId}`, {
       method: 'POST',

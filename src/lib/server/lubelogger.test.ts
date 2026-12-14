@@ -347,6 +347,44 @@ describe('LubeLoggerClient', () => {
     expect(out).toEqual({ recordId: 42 });
   });
 
+  it('addOdometerRecord includes files in the JSON body when given', async () => {
+    let observedBody: Record<string, unknown> = {};
+    server.use(
+      http.post(`${BASE}/api/vehicle/odometerrecords/add`, async ({ request }) => {
+        observedBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ success: true, additionalData: { recordId: 43 } });
+      })
+    );
+    const files = [
+      { name: 'odometer-45320mi.jpg', location: '/documents/u.jpg', isPending: false }
+    ];
+    await client().addOdometerRecord(
+      1,
+      { date: '2026-11-12', initialOdometer: 45100, odometer: 45320 },
+      files
+    );
+    expect(observedBody.files).toEqual(files);
+  });
+
+  it.each([[undefined], [[]]])(
+    'addOdometerRecord omits files when none are given %#',
+    async (files) => {
+      let observedBody: Record<string, unknown> = {};
+      server.use(
+        http.post(`${BASE}/api/vehicle/odometerrecords/add`, async ({ request }) => {
+          observedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ success: true, additionalData: { recordId: 44 } });
+        })
+      );
+      await client().addOdometerRecord(
+        1,
+        { date: '2026-11-12', initialOdometer: 45100, odometer: 45320 },
+        files
+      );
+      expect('files' in observedBody).toBe(false);
+    }
+  );
+
   const ADD = { date: '2026-11-12', initialOdometer: 0, odometer: 1 };
 
   it('addOdometerRecord maps a 2xx "Access Denied" body to a permanent 403 (review #8)', async () => {
