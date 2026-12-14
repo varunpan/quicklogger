@@ -25,7 +25,7 @@ math stays upstream.
 
 - `src/lib/server/lubelogger.ts` — `EquipmentRecordRaw` / `Equipment` types, `normalizeEquipment()`, and `LubeLoggerClient.listEquipment` / `setEquipmentEquipped` / `listOdometerRecords` / `addOdometerRecord` (with optional `files` for the photo), sharing one `expectSuccess` check.
 - `src/routes/api/vehicle/equipment/+server.ts` — `GET /api/vehicle/equipment?vehicleId=N` (a thin `parseVehicleId` + `withLubeLogger` delegation, same as `reminders` / `info`) (the Equipped flag is set through `POST /api/odometer`'s `setEquipped`).
-- `src/routes/api/odometer/+server.ts` — `POST /api/odometer`; takes JSON, or multipart (`payload` JSON part + optional `odometerImage`) when a photo rides along; validates (`_validate`, underscore-exported for tests), uploads the photo (`uploadPhoto`) and forwards to `addOdometerRecord`.
+- `src/routes/api/odometer/+server.ts` — `POST /api/odometer`; takes JSON, or multipart (`payload` JSON part + optional `odometerImage`) when a photo rides along; validates (`_validate`, underscore-exported for tests), uploads the photo (`uploadPhotos`, shared with `/api/fuelup` in `$lib/server/photo-upload.ts`) and forwards to `addOdometerRecord`.
 - `src/lib/shared/types.ts` — `OdometerSubmissionInput`.
 - `src/lib/client/api.ts` — `listEquipment` and `submitOdometer` wrappers.
 - `src/lib/client/equipment-state.ts` — `applyPendingEquipment`: shows queued Equip / Unequip rows as already applied (`pending`).

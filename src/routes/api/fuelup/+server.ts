@@ -3,8 +3,8 @@ import type { RequestHandler } from './$types';
 import { loadEnv } from '$lib/server/env';
 import { lubeloggerFromEnv } from '$lib/server/lubeloggerProxy';
 import { LubeLoggerError } from '$lib/server/lubelogger';
-import type { GasRecord, UploadedFile } from '$lib/server/lubelogger';
-import { sniffImageType } from '$lib/server/ocr';
+import type { GasRecord } from '$lib/server/lubelogger';
+import { uploadPhotos } from '$lib/server/photo-upload';
 import {
   CurrencyService,
   JsonFileStore,
@@ -21,10 +21,6 @@ let cur: CurrencyService | null = null;
 
 // 60-second clientSubmissionId duplicate guard — see $lib/server/idempotency.ts.
 const idempotency = new IdempotencyWindow(60_000);
-
-// Server-side diagnostic string for a photo that didn't attach. Not
-// user-facing — the client maps any truthy `photoWarning` to one fixed toast.
-const PHOTO_WARNING = 'one or more photos could not be attached';
 
 // Form slack for the early Content-Length guard: multipart boundaries, part
 // headers, and the dozen small text fields. Generous so an honest submission
@@ -307,13 +303,9 @@ async function submitToLubeLogger(
       tags: input.tags
     };
 
-    // Upload step (record-first). Only images that pass the part-level gates
-    // are uploaded; a gate failure or an upload error skips that file and
-    // sets photoWarning — it never fails the fuelup. These are OCR-resized
-    // ~200 KB JPEGs, so the size/sniff gate won't trigger in practice, but we
-    // guard rather than push garbage upstream.
-    const files: UploadedFile[] = [];
-    let photoWarning: string | undefined;
+    // Upload step (record-first): $lib/server/photo-upload.ts gates and
+    // uploads each photo; one that fails is skipped and sets photoWarning — it
+    // never fails the fuelup.
     // Filename suffix follows the instance distance unit ("odometer-12345km.jpg"
     // on a km instance) — the odometer value itself passes through unconverted.
     const distSuffix = env.lubeloggerDistanceUnit === 'km' ? 'km' : 'mi';
@@ -326,25 +318,11 @@ async function submitToLubeLogger(
         name: `odometer-${input.odometer}${distSuffix}.jpg`
       });
     dedupeFilenames(toUpload);
-    for (const u of toUpload) {
-      const bytes = new Uint8Array(await u.file.arrayBuffer());
-      const sniffed = sniffImageType(bytes);
-      if (bytes.byteLength > env.ocrMaxImageBytes || sniffed === null) {
-        logger.warn('fuelup photo skipped (failed part gate)', {
-          name: u.name,
-          bytes: bytes.byteLength,
-          sniffed
-        });
-        photoWarning = PHOTO_WARNING;
-        continue;
-      }
-      try {
-        files.push(await client.uploadDocument(bytes, u.name));
-      } catch (err) {
-        logger.warn('fuelup photo upload failed', { name: u.name, err });
-        photoWarning = PHOTO_WARNING;
-      }
-    }
+    const { files, photoWarning } = await uploadPhotos(client, toUpload, {
+      maxBytes: env.ocrMaxImageBytes,
+      logger,
+      label: 'fuelup'
+    });
 
     await client.addGasRecord(input.vehicleId, payload, files);
 
