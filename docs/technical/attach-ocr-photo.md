@@ -7,7 +7,9 @@ exact resized JPEG bytes it sent to `/api/ocr` and, by default, attaches them to
 record created on submit. A single checkbox-styled toggle (default on) appears once ≥1 OCR send has
 happened this session and offers a one-tap, per-submit opt-out. Attach is **online-only** — an offline submit
 queues the text-only fuelup and drops the bytes, telling the user. Introduced in v0.2.6 as an
-adjacent feature on the existing OCR capture trigger (see `docs/technical/photo-ocr.md`).
+adjacent feature on the existing OCR capture trigger (see `docs/technical/photo-ocr.md`). Since
+v0.4.0 Log Odometer attaches its odometer photo to the odometer record the same way — see
+[§ Odometer records](#odometer-records-log-odometer-v040).
 
 ## Files touched
 
@@ -17,8 +19,11 @@ adjacent feature on the existing OCR capture trigger (see `docs/technical/photo-
 - `src/lib/client/api.ts` — `submitFuelupWithPhotos()` builds the multipart body (scalars + image parts).
 - `src/routes/api/fuelup/+server.ts` — parses `pumpImage`/`odometerImage` parts, orchestrates
   upload→add, applies the record-first degradation, returns `photoWarning`.
-- `src/lib/server/lubelogger.ts` — `uploadDocument()`, the `addGasRecord(files?)` JSON variant, and
-  the `UploadedFile` type.
+- `src/lib/server/lubelogger.ts` — `uploadDocument()`, the `addGasRecord(files?)` JSON variant,
+  `addOdometerRecord(files?)`, and the `UploadedFile` type.
+- `src/routes/api/odometer/+server.ts` — Log Odometer's side (v0.4.0): the multipart `payload` +
+  `odometerImage` parse, `uploadPhoto`, `photoWarning`. See
+  [§ Odometer records](#odometer-records-log-odometer-v040).
 - `src/lib/shared/types.ts` — `photoWarning?` on `FuelSubmissionResult`.
 
 ## Data model
@@ -104,3 +109,40 @@ adjacent feature on the existing OCR capture trigger (see `docs/technical/photo-
   toast; the server string is for logs/diagnostics, not parsed by the client.
 - **Part-level size/sniff gate on the server** — defensive only (these are OCR-resized JPEGs); guards
   against pushing garbage upstream while still honouring record-first by skipping rather than failing.
+
+## Odometer records (Log Odometer, v0.4.0)
+
+Log Odometer's OCR chip keeps its photo the same way, and `/api/odometer` attaches it to the
+odometer record. This section is the server side; the page side lives in
+[`odometer-entry.md`](./odometer-entry.md).
+
+- **Wire.** Plain JSON (`OdometerSubmissionInput`) still works and carries no photo. A submit with a
+  photo is `multipart/form-data` with two parts:
+  - `payload` — a string holding that same JSON, at most 16 KiB. One JSON part instead of fuel's
+    flat scalar fields, so the nested bits (`equipmentIds`, `setEquipped`) go through untouched
+    and `_validate` sees exactly what the JSON path sees.
+  - `odometerImage` — optional file part. A zero-byte part counts as no photo.
+
+  A missing / non-JSON / oversized `payload` is a 400 (`missing payload` / `invalid payload JSON` /
+  `payload too large`), and a body that won't parse as multipart is `invalid multipart body`.
+  Nothing is uploaded in any of those cases.
+
+- **Upstream.** Same `uploadDocument` → `UploadedFile` as fuel, filename
+  `odometer-<odometer><mi|km>.jpg` from `env.lubeloggerDistanceUnit`. Then
+  `addOdometerRecord(vehicleId, payload, files)` puts `files` into the JSON body it already sends to
+  `odometerrecords/add` — only when there's at least one. No flat/JSON split like `addGasRecord`:
+  the odometer add was always the JSON variant, and it binds `Files` natively
+  (`OdometerController.cs` in `hargata/lubelog` takes `[FromBody] OdometerRecordExportModel`, which
+  has `Files`, same as gasrecords/add).
+- **Upload runs late.** After the records / equipment pre-check, the replay dedupe and the
+  Equip / Unequip "item not on this vehicle" 404 — right before the write. So a deduped replay or a
+  refused Equip uploads nothing and leaves no orphan document in LubeLogger. An add that fails
+  _after_ a successful upload still orphans the file, same accepted trade-off as fuel.
+- **Never fatal.** Same record-first rule as fuel. Over `OCR_MAX_IMAGE_MB`, not sniffable as an
+  image, or the upload fails → logged at `warn` (`odometer photo skipped (failed part gate)` /
+  `odometer photo upload failed`), the reading is written without `files`, and the 200 carries
+  `photoWarning` (same `'one or more photos could not be attached'` string as fuel). The dedupe 200
+  never has one, since it never uploads.
+- **Content-Length cap.** Multipart: `OCR_MAX_IMAGE_MB` (one photo) + 16 KiB (the `payload` part) +
+  64 KiB form slack; over that → 413 before parsing. If the env won't load, the multipart guard is
+  skipped and the submit reports its own 500, as on fuel. JSON bodies keep their 16 KiB cap.

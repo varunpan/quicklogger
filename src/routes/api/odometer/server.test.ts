@@ -4,6 +4,7 @@ import { setupServer } from 'msw/node';
 import { http, HttpResponse, delay } from 'msw';
 import { POST, _resetForTests, _initialOdometerFor, _findReplayMatch } from './+server';
 import type { OdometerRecord } from '$lib/server/lubelogger';
+import { loadEnv } from '$lib/server/env';
 
 const upstream = setupServer();
 beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
@@ -37,6 +38,34 @@ function postEvent(body: unknown, headers: Record<string, string> = {}) {
   >[0];
 }
 
+/** Multipart submit: `payload` is the JSON string part (a string is sent
+ *  as-is; `undefined` leaves the part out), `odometerImage` the photo. */
+function postMultipart(
+  payload: unknown,
+  image?: Uint8Array | Blob,
+  headers: Record<string, string> = {}
+) {
+  const fd = new FormData();
+  if (payload !== undefined)
+    fd.set('payload', typeof payload === 'string' ? payload : JSON.stringify(payload));
+  if (image !== undefined)
+    fd.set(
+      'odometerImage',
+      image instanceof Blob ? image : new Blob([new Uint8Array(image)], { type: 'image/jpeg' }),
+      'odometer.jpg'
+    );
+  const request = new Request('http://localhost/api/odometer', {
+    method: 'POST',
+    headers,
+    body: fd
+  });
+  return { request, locals: { logger: noopLogger, requestId: 't' } } as unknown as Parameters<
+    typeof POST
+  >[0];
+}
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Array(64).fill(0)]);
+
 let seq = 0;
 const valid = (over: Record<string, unknown> = {}) => ({
   vehicleId: 3,
@@ -50,6 +79,8 @@ const valid = (over: Record<string, unknown> = {}) => ({
 const RECORDS = 'http://lubelog:8080/api/vehicle/odometerrecords';
 const ADD = 'http://lubelog:8080/api/vehicle/odometerrecords/add';
 const EQUIPMENT = 'http://lubelog:8080/api/vehicle/equipmentrecords';
+const UPLOAD = 'http://lubelog:8080/api/documents/upload';
+const PHOTO_WARNING = 'one or more photos could not be attached';
 
 const rec = (over: Partial<Record<string, unknown>> = {}) => ({
   id: 1,
@@ -330,40 +361,61 @@ describe('POST /api/odometer', () => {
   });
 });
 
+const EQUIP_RAW = {
+  id: 7,
+  vehicleId: 3,
+  description: 'Trailer',
+  isEquipped: false,
+  distanceTraveled: 0,
+  notes: 'keep me',
+  tags: 'x',
+  extraFields: [],
+  files: []
+};
+
+/** Equip / Unequip upstream: records, equipment list, add and the flag PUT,
+ *  recording the order the writes happen in and what they carried. */
+function stubEquip(opts: { putStatus?: number } = {}) {
+  const order: string[] = [];
+  const adds: Record<string, unknown>[] = [];
+  const puts: Record<string, unknown>[] = [];
+  upstream.use(
+    http.get(RECORDS, () => HttpResponse.json([rec()])),
+    http.post(ADD, async ({ request }) => {
+      order.push('add');
+      adds.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json({ success: true, additionalData: { recordId: 50 } });
+    }),
+    http.get(EQUIPMENT, () => HttpResponse.json([EQUIP_RAW])),
+    http.put('http://lubelog:8080/api/vehicle/equipmentrecords/update', async ({ request }) => {
+      order.push('put');
+      puts.push((await request.json()) as Record<string, unknown>);
+      return opts.putStatus
+        ? new HttpResponse('boom', { status: opts.putStatus })
+        : HttpResponse.json({ success: true });
+    })
+  );
+  return { order, adds, puts };
+}
+
+/** The documents upload: records the part's filename (and the call, in
+ *  `order` when given), answering with the one-entry array LubeLogger sends. */
+function stubUpload(order: string[] = []) {
+  const names: string[] = [];
+  upstream.use(
+    http.post(UPLOAD, async ({ request }) => {
+      order.push('upload');
+      const f = (await request.formData()).get('documents');
+      names.push(f instanceof File ? f.name : '');
+      return HttpResponse.json([
+        { name: names.at(-1), location: '/documents/u.jpg', isPending: false }
+      ]);
+    })
+  );
+  return names;
+}
+
 describe('POST /api/odometer — Equip / Unequip (setEquipped)', () => {
-  const EQUIP_RAW = {
-    id: 7,
-    vehicleId: 3,
-    description: 'Trailer',
-    isEquipped: false,
-    distanceTraveled: 0,
-    notes: 'keep me',
-    tags: 'x',
-    extraFields: [],
-    files: []
-  };
-
-  function stubEquip(opts: { putStatus?: number } = {}) {
-    const order: string[] = [];
-    const puts: Record<string, unknown>[] = [];
-    upstream.use(
-      http.get(RECORDS, () => HttpResponse.json([rec()])),
-      http.post(ADD, () => {
-        order.push('add');
-        return HttpResponse.json({ success: true, additionalData: { recordId: 50 } });
-      }),
-      http.get(EQUIPMENT, () => HttpResponse.json([EQUIP_RAW])),
-      http.put('http://lubelog:8080/api/vehicle/equipmentrecords/update', async ({ request }) => {
-        order.push('put');
-        puts.push((await request.json()) as Record<string, unknown>);
-        return opts.putStatus
-          ? new HttpResponse('boom', { status: opts.putStatus })
-          : HttpResponse.json({ success: true });
-      })
-    );
-    return { order, puts };
-  }
-
   it('writes the reading, then sets Equipped (keeping the rest of the record)', async () => {
     const { order, puts } = stubEquip();
     const res = await POST(
@@ -486,6 +538,188 @@ describe('POST /api/odometer — Equip / Unequip (setEquipped)', () => {
       expect(await res.json()).toEqual({ error: 'invalid setEquipped' });
     }
   );
+});
+
+describe('POST /api/odometer — photo (multipart)', () => {
+  const ATTACHED = [
+    { name: 'odometer-45320mi.jpg', location: '/documents/u.jpg', isPending: false }
+  ];
+
+  /** A valid payload JSON of exactly `n` characters (padded through notes). */
+  function payloadOfLength(n: number): string {
+    const body = valid({ notes: '' });
+    const pad = n - JSON.stringify(body).length;
+    return JSON.stringify({ ...body, notes: 'x'.repeat(pad) });
+  }
+
+  it('uploads the photo, then writes the reading with it attached', async () => {
+    const posted = stubUpstream();
+    const names = stubUpload();
+    const res = await POST(postMultipart(valid(), JPEG));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, recordId: 99 });
+    expect(names).toEqual(['odometer-45320mi.jpg']);
+    expect(posted[0]).toMatchObject({
+      odometer: '45320',
+      equipmentRecordId: '7',
+      files: ATTACHED
+    });
+  });
+
+  it.each([
+    ['no part', undefined],
+    ['an empty part', new Uint8Array(0)]
+  ])('a multipart without odometerImage writes text-only (%s)', async (_label, image) => {
+    const posted = stubUpstream();
+    const names = stubUpload();
+    const res = await POST(postMultipart(valid(), image));
+    expect(await res.json()).toEqual({ ok: true, recordId: 99 });
+    expect(names).toEqual([]);
+    expect('files' in posted[0]).toBe(false);
+  });
+
+  it('upload fails (503) → reading still written without files, 200 with photoWarning', async () => {
+    const posted = stubUpstream();
+    upstream.use(http.post(UPLOAD, () => new HttpResponse('down', { status: 503 })));
+    const res = await POST(postMultipart(valid(), JPEG));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, recordId: 99, photoWarning: PHOTO_WARNING });
+    expect(posted).toHaveLength(1);
+    expect('files' in posted[0]).toBe(false);
+  });
+
+  it("bytes that aren't an image → no upload, reading written, photoWarning", async () => {
+    const posted = stubUpstream();
+    const names = stubUpload();
+    const res = await POST(postMultipart(valid(), new TextEncoder().encode('not an image')));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, recordId: 99, photoWarning: PHOTO_WARNING });
+    expect(names).toEqual([]);
+    expect(posted).toHaveLength(1);
+    expect('files' in posted[0]).toBe(false);
+  });
+
+  it('an image over OCR_MAX_IMAGE_MB → no upload, reading written, photoWarning', async () => {
+    process.env.OCR_MAX_IMAGE_MB = '1';
+    try {
+      const posted = stubUpstream();
+      const names = stubUpload();
+      const big = new Uint8Array(1024 * 1024 + 1);
+      big.set([0xff, 0xd8, 0xff, 0xe0]);
+      const res = await POST(postMultipart(valid(), big));
+      expect(await res.json()).toEqual({ ok: true, recordId: 99, photoWarning: PHOTO_WARNING });
+      expect(names).toEqual([]);
+      expect(posted).toHaveLength(1);
+    } finally {
+      delete process.env.OCR_MAX_IMAGE_MB;
+    }
+  });
+
+  it('Equip with a photo: uploads, writes with files, then sets Equipped', async () => {
+    const { order, adds } = stubEquip();
+    stubUpload(order);
+    const res = await POST(
+      postMultipart(
+        valid({ equipmentIds: [], setEquipped: { equipmentId: 7, equipped: true } }),
+        JPEG
+      )
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      recordId: 50,
+      equipment: { id: 7, description: 'Trailer', isEquipped: true, distanceTraveled: 0 }
+    });
+    expect(order).toEqual(['upload', 'add', 'put']);
+    expect(adds[0].files).toEqual(ATTACHED);
+  });
+
+  it('Equip with a photo on an item not on the vehicle → 404 and nothing uploaded or written', async () => {
+    const { order } = stubEquip();
+    stubUpload(order);
+    const res = await POST(
+      postMultipart(
+        valid({ equipmentIds: [], setEquipped: { equipmentId: 9, equipped: true } }),
+        JPEG
+      )
+    );
+    expect(res.status).toBe(404);
+    expect(order).toEqual([]);
+  });
+
+  it('a deduped replay with a photo uploads nothing', async () => {
+    const posted = stubUpstream([
+      rec({ id: 41, date: '2026-11-12', odometer: 45320, equipmentRecordId: '7' })
+    ]);
+    const names = stubUpload();
+    const res = await POST(postMultipart(valid({ queueReplay: true }), JPEG));
+    expect(await res.json()).toEqual({ ok: true, recordId: 41, deduped: true });
+    expect(names).toEqual([]);
+    expect(posted).toHaveLength(0);
+  });
+
+  it.each([
+    ['no payload part', undefined, 'missing payload'],
+    ['payload not JSON', '{oops', 'invalid payload JSON'],
+    ['payload of 16 KiB + 1 characters', payloadOfLength(16 * 1024 + 1), 'payload too large'],
+    ['payload fails _validate', valid({ odometer: -1 }), 'odometer must be a whole number']
+  ])('rejects malformed multipart: %s', async (_label, payload, error) => {
+    const names = stubUpload();
+    const res = await POST(postMultipart(payload, JPEG));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error });
+    expect(names).toEqual([]);
+  });
+
+  it('rejects a multipart body that does not parse', async () => {
+    const request = new Request('http://localhost/api/odometer', {
+      method: 'POST',
+      headers: { 'content-type': 'multipart/form-data; boundary=x' },
+      body: 'not multipart at all'
+    });
+    const res = await POST({ request, locals: { logger: noopLogger } } as unknown as Parameters<
+      typeof POST
+    >[0]);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid multipart body' });
+  });
+
+  it('an oversized advertised multipart Content-Length is 413', async () => {
+    const cap = loadEnv().ocrMaxImageBytes + 16 * 1024 + 64 * 1024;
+    const res = await POST(
+      postMultipart(valid(), JPEG, {
+        'content-type': 'multipart/form-data; boundary=x',
+        'content-length': String(Number.MAX_SAFE_INTEGER)
+      })
+    );
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: `request body must be <= ${cap} bytes` });
+  });
+
+  it('a multipart Content-Length over the JSON cap but within the photo cap goes through', async () => {
+    stubUpstream();
+    stubUpload();
+    const res = await POST(postMultipart(valid(), JPEG, { 'content-length': String(1024 * 1024) }));
+    expect(res.status).toBe(200);
+  });
+
+  it('skips the multipart cap when the env cannot load (the submit reports its own 500)', async () => {
+    process.env.FX_PROVIDERS = 'bogus';
+    try {
+      const res = await POST(
+        postMultipart(valid(), JPEG, { 'content-length': String(Number.MAX_SAFE_INTEGER) })
+      );
+      expect(res.status).toBe(500);
+    } finally {
+      delete process.env.FX_PROVIDERS;
+    }
+  });
+
+  it('a JSON body keeps its 16 KiB cap', async () => {
+    const res = await POST(postEvent(valid(), { 'content-length': String(16 * 1024 + 1) }));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'request body must be <= 16384 bytes' });
+  });
 });
 
 describe('_initialOdometerFor', () => {

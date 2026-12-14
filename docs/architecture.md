@@ -26,7 +26,7 @@ The system has three surfaces:
     ├── /api/vehicle/equipment
     ├── /api/vehicle/odometer-records
     ├── /api/fuelup       ←──── form submits land here
-    ├── /api/odometer     ←──── odometer-only entries (+ equipment)
+    ├── /api/odometer     ←──── odometer-only entries (+ equipment, optional photo)
     ├── /api/fx
     ├── /api/ocr          ←──── photo OCR extraction
     ├── /api/log          ←──── client + sw error forwarding
