@@ -82,6 +82,11 @@ All notable changes to this project are documented here. Format roughly follows 
   failed after 5 attempts.
 - History's footer now reads "Only fillups and odometer readings logged
   through this PWA appear here."
+- The fill-up photo gate (size and image-type check, then the upload) moved
+  to a shared module, `$lib/server/photo-upload.ts`, which Log Odometer uses
+  too. One small change for fill-ups: a photo that can't be read is now
+  skipped with the "photo couldn't be attached" warning instead of failing
+  the save.
 
 ### Fixed
 

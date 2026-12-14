@@ -5,12 +5,12 @@ odometer** from a photo and auto-fill the form. The feature is opt-in
 and disabled by default — the camera chips only appear when at least
 one OCR provider is configured.
 
-|                          | Pump mode                                                      | Odometer mode                                                                                                                                                                 |
-| ------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What it reads**        | Volume + Cost (+ price/unit) from the pump display             | Mileage from your odometer or a phone app showing it                                                                                                                          |
-| **Where the chip lives** | Top of the form, in the capture row under the vehicle picker   | Same — the capture row holds both photo pills. Also on Log Odometer (v0.4.0+), see [below](#on-log-odometer-v040)                                                             |
-| **What `[Use]` fills**   | Volume, Volume unit (Gal/L), Cost                              | Odometer                                                                                                                                                                      |
-| **Safety check**         | Cross-field consistency (cost ≈ volume × price/unit within 5%) | Relative-range vs your last fillup (a reading **below** your last is flagged here; a jump of more than 2,000 in your distance unit — mi or km — is checked at submit instead) |
+|                          | Pump mode                                                      | Odometer mode                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **What it reads**        | Volume + Cost (+ price/unit) from the pump display             | Mileage from your odometer or a phone app showing it                                                                                                                                                                           |
+| **Where the chip lives** | Top of the form, in the capture row under the vehicle picker   | Same — the capture row holds both photo pills. Also on Log Odometer (v0.4.0+), see [below](#on-log-odometer-v040)                                                                                                              |
+| **What `[Use]` fills**   | Volume, Volume unit (Gal/L), Cost                              | Odometer                                                                                                                                                                                                                       |
+| **Safety check**         | Cross-field consistency (cost ≈ volume × price/unit within 5%) | A reading **below** your last one is flagged before you use it — your last fillup on Log Fuel, your last reading on Log Odometer. On Log Fuel, a jump of more than 2,000 in your distance unit (mi or km) is checked at submit |
 
 ## Setup
 

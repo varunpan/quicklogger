@@ -56,6 +56,8 @@
       lowerAcknowledged = false;
       notes = '';
       toast = null;
+      // A date the photo set belongs to that photo; a typed one stays.
+      if (photoDateCue === 'set') isoDate = localIsoDate();
       clearPhotoState();
     });
   });
@@ -134,11 +136,14 @@
   const canEquip = $derived(canChangeEquipment && readingReady);
 
   /**
-   * Drop the photo, its card and its date cue: after a reading is logged or
-   * queued, and on a vehicle switch, so it can't attach to the next reading
-   * or another vehicle. Not after a 4xx — a retry should still attach it.
+   * Drop the photo, its preview, its card and its date cue, and free the chip:
+   * after a reading is logged or queued, and on a vehicle switch, so it can't
+   * attach to the next reading or another vehicle. Not after a 4xx — a retry
+   * should still attach it.
    */
   function clearPhotoState() {
+    pendingCapture = null;
+    odoOcrPending = false;
     odoSuggestion = null;
     odoWarning = null;
     attachOdometerBlob = null;
@@ -227,7 +232,8 @@
     } catch (err) {
       if (seq === photoReadSeq) toast = ocrErrorToast(err);
     } finally {
-      odoOcrPending = false;
+      // An abandoned read leaves the chip alone — it may be a newer read's.
+      if (seq === photoReadSeq) odoOcrPending = false;
     }
   }
 
