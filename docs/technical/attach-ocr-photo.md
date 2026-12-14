@@ -17,12 +17,15 @@ v0.4.0 Log Odometer attaches its odometer photo to the odometer record the same 
   `attachPhotos` toggle, the conditional checkbox-styled toggle, the submit branch, and the
   warning/offline toasts.
 - `src/lib/client/api.ts` — `submitFuelupWithPhotos()` builds the multipart body (scalars + image parts).
-- `src/routes/api/fuelup/+server.ts` — parses `pumpImage`/`odometerImage` parts, orchestrates
-  upload→add, applies the record-first degradation, returns `photoWarning`.
+- `src/routes/api/fuelup/+server.ts` — parses `pumpImage`/`odometerImage` parts, builds the
+  filenames, orchestrates upload→add, returns `photoWarning`.
+- `src/lib/server/photo-upload.ts` — `uploadPhotos()`: the part gate (size + `sniffImageType`), the
+  upload, and the record-first skip-and-warn, plus `PHOTO_WARNING`. Shared by `/api/fuelup` and
+  `/api/odometer`, so a gate change lands in both.
 - `src/lib/server/lubelogger.ts` — `uploadDocument()`, the `addGasRecord(files?)` JSON variant,
   `addOdometerRecord(files?)`, and the `UploadedFile` type.
 - `src/routes/api/odometer/+server.ts` — Log Odometer's side (v0.4.0): the multipart `payload` +
-  `odometerImage` parse, `uploadPhoto`, `photoWarning`. See
+  `odometerImage` parse, the upload via `uploadPhotos`, `photoWarning`. See
   [§ Odometer records](#odometer-records-log-odometer-v040).
 - `src/lib/shared/types.ts` — `photoWarning?` on `FuelSubmissionResult`.
 
@@ -37,10 +40,10 @@ v0.4.0 Log Odometer attaches its odometer photo to the odometer record the same 
   (`{ name, location, isPending }`); `POST /api/vehicle/gasrecords/add` JSON variant with a nested
   `files: UploadedFile[]` array. `location` is a server-assigned GUID path; `name` is display-only.
 - **Filenames:** `pump-<odometer><unit>.jpg` / `odometer-<odometer><unit>.jpg`, where `<unit>` is
-  the instance distance unit (`mi` or `km` — `+server.ts:336` computes `distSuffix` from
+  the instance distance unit (`mi` or `km` — `distSuffix` in `fuelup/+server.ts`, from
   `env.lubeloggerDistanceUnit`), so a km instance uploads `pump-12345km.jpg`, not `…mi.jpg`.
   Odometer is taken from the validated form value (always finite `> 0`) and passes through
-  unconverted. Before upload, `dedupeFilenames` (`+server.ts:205-220`) walks the name list and
+  unconverted. Before upload, `dedupeFilenames` (`fuelup/+server.ts`) walks the name list and
   rewrites any collision to `<base>-2<ext>`; the `pump-` / `odometer-` prefixes already differ, so
   per its own doc comment this never actually fires for the two photos in this feature — it's a
   belt-and-suspenders invariant guard, not an active dedup path.
@@ -59,10 +62,11 @@ v0.4.0 Log Odometer attaches its odometer photo to the odometer record the same 
    - else → `submitFuelup` (JSON) — unchanged path.
 5. Server (multipart, ≥1 image): an early Content-Length pre-guard first rejects (413) bodies over
    2 × `OCR_MAX_IMAGE_MB` + fixed form slack, before parsing buffers anything (mirrors `/api/ocr`;
-   post-parse gates stay authoritative). Then for each present part, gate (size ≤ `OCR_MAX_IMAGE_MB`,
-   `sniffImageType` ≠ null) → `uploadDocument` → collect `UploadedFile`. Then
-   `addGasRecord(vehicleId, payload, files)` uses the JSON variant. A gate/upload failure skips that
-   file and sets `photoWarning`; `addGasRecord` failing throws and surfaces as a normal 4xx/5xx.
+   post-parse gates stay authoritative). Then `uploadPhotos` (`$lib/server/photo-upload.ts`) takes
+   each present part: gate (size ≤ `OCR_MAX_IMAGE_MB`, `sniffImageType` ≠ null) → `uploadDocument`
+   → collect `UploadedFile`. Then `addGasRecord(vehicleId, payload, files)` uses the JSON variant. A
+   gate/upload/read failure skips that file and sets `photoWarning`; `addGasRecord` failing throws and
+   surfaces as a normal 4xx/5xx.
 6. Success: green toast, or amber "couldn't attach" toast when `photoWarning` is set.
 7. Success reset clears both blobs and sets `attachPhotos = true`; the checkbox-styled toggle hides
    until the next OCR send.
@@ -79,7 +83,7 @@ v0.4.0 Log Odometer attaches its odometer photo to the odometer record the same 
 - **Latest send of a mode wins** — re-OCR/retake replaces that slot (cleared in
   `handlePumpCamera` / `handleOdoCamera` on a real pick — not when the picker merely opens —
   re-set in `runOcr`).
-- **Record-first** — no photo failure (gate, upload, partial) ever fails the fuelup; the record is
+- **Record-first** — no photo failure (gate, upload, reading the part, partial) ever fails the fuelup; the record is
   created and `photoWarning` flags the shortfall. Both-fail → record via the flat-multipart path with
   no `files` key at all (`lubelogger.ts:278` gates the JSON `files` variant on a non-empty array), the
   same outcome as the no-photo case — see the "JSON add variant only when files exist" decision below.
@@ -109,6 +113,9 @@ v0.4.0 Log Odometer attaches its odometer photo to the odometer record the same 
   toast; the server string is for logs/diagnostics, not parsed by the client.
 - **Part-level size/sniff gate on the server** — defensive only (these are OCR-resized JPEGs); guards
   against pushing garbage upstream while still honouring record-first by skipping rather than failing.
+  One helper (`uploadPhotos`) for both routes, so the gate can't drift between fuel and odometer;
+  each route passes a `label` so its log lines keep their own prefix (`fuelup photo …` /
+  `odometer photo …`).
 
 ## Odometer records (Log Odometer, v0.4.0)
 
@@ -127,7 +134,7 @@ odometer record. This section is the server side; the page side lives in
   `payload too large`), and a body that won't parse as multipart is `invalid multipart body`.
   Nothing is uploaded in any of those cases.
 
-- **Upstream.** Same `uploadDocument` → `UploadedFile` as fuel, filename
+- **Upstream.** The same `uploadPhotos` gate + upload as fuel, filename
   `odometer-<odometer><mi|km>.jpg` from `env.lubeloggerDistanceUnit`. Then
   `addOdometerRecord(vehicleId, payload, files)` puts `files` into the JSON body it already sends to
   `odometerrecords/add` — only when there's at least one. No flat/JSON split like `addGasRecord`:
@@ -139,7 +146,7 @@ odometer record. This section is the server side; the page side lives in
   refused Equip uploads nothing and leaves no orphan document in LubeLogger. An add that fails
   _after_ a successful upload still orphans the file, same accepted trade-off as fuel.
 - **Never fatal.** Same record-first rule as fuel. Over `OCR_MAX_IMAGE_MB`, not sniffable as an
-  image, or the upload fails → logged at `warn` (`odometer photo skipped (failed part gate)` /
+  image, the part can't be read, or the upload fails → logged at `warn` (`odometer photo skipped (failed part gate)` /
   `odometer photo upload failed`), the reading is written without `files`, and the 200 carries
   `photoWarning` (same `'one or more photos could not be attached'` string as fuel). The dedupe 200
   never has one, since it never uploads.

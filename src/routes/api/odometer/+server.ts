@@ -1,15 +1,14 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { loadEnv, type Env } from '$lib/server/env';
+import { loadEnv } from '$lib/server/env';
 import { lubeloggerFromEnv } from '$lib/server/lubeloggerProxy';
 import {
   LubeLoggerError,
   type LubeLoggerClient,
   type Equipment,
-  type OdometerRecord,
-  type UploadedFile
+  type OdometerRecord
 } from '$lib/server/lubelogger';
-import { sniffImageType } from '$lib/server/ocr';
+import { uploadPhotos } from '$lib/server/photo-upload';
 import { contentLengthExceeds } from '$lib/server/contentLength';
 import { IdempotencyWindow, jsonResponse, type SubmitResult } from '$lib/server/idempotency';
 import type { Logger } from '$lib/server/logger';
@@ -25,10 +24,6 @@ const MAX_BODY_BYTES = 16 * 1024;
 // Multipart boundaries and part headers on top of the photo and the payload
 // part. Generous, so an honest submit never trips the pre-parse check.
 const FORM_SLACK_BYTES = 64 * 1024;
-
-// Same string as /api/fuelup's: a log/diagnostic value, not user-facing — the
-// page maps any truthy `photoWarning` to one fixed toast.
-const PHOTO_WARNING = 'one or more photos could not be attached';
 
 // Same 60-second clientSubmissionId guard as /api/fuelup: a SW replay that
 // arrives while the original POST is still writing upstream shares its result
@@ -153,41 +148,6 @@ async function applyEquipped(
   }
 }
 
-/**
- * Upload the odometer photo (Log Odometer's OCR chip) so the record can carry
- * it. Never fatal, same as /api/fuelup: bytes over `OCR_MAX_IMAGE_MB` or that
- * don't sniff as an image are skipped, an upload error is logged, and either
- * way the reading is written without the file and `photoWarning` is set. These
- * are OCR-resized ~200 KB JPEGs, so the gate is a guard, not a real path.
- */
-async function uploadPhoto(
-  image: File,
-  input: OdometerSubmissionInput,
-  client: LubeLoggerClient,
-  env: Env,
-  logger: Logger
-): Promise<{ files: UploadedFile[]; photoWarning?: string }> {
-  // Unit suffix as on /api/fuelup: odometer-12345km.jpg on a km instance.
-  const unit = env.lubeloggerDistanceUnit === 'km' ? 'km' : 'mi';
-  const name = `odometer-${input.odometer}${unit}.jpg`;
-  const bytes = new Uint8Array(await image.arrayBuffer());
-  const sniffed = sniffImageType(bytes);
-  if (bytes.byteLength > env.ocrMaxImageBytes || sniffed === null) {
-    logger.warn('odometer photo skipped (failed part gate)', {
-      name,
-      bytes: bytes.byteLength,
-      sniffed
-    });
-    return { files: [], photoWarning: PHOTO_WARNING };
-  }
-  try {
-    return { files: [await client.uploadDocument(bytes, name)] };
-  } catch (err) {
-    logger.warn('odometer photo upload failed', { name, err });
-    return { files: [], photoWarning: PHOTO_WARNING };
-  }
-}
-
 async function submitToLubeLogger(
   input: OdometerSubmissionInput,
   image: File | null,
@@ -268,11 +228,17 @@ async function submitToLubeLogger(
       return fail(404, `equipment ${input.setEquipped.equipmentId} is not on this vehicle`);
     }
 
-    // The photo uploads only now, past the dedupe and the 404 above, so a
-    // refused or deduped submit leaves no orphan document in LubeLogger.
-    const { files, photoWarning } = image
-      ? await uploadPhoto(image, input, client, env, logger)
-      : { files: [], photoWarning: undefined };
+    // The photo (Log Odometer's OCR chip) uploads only now, past the dedupe
+    // and the 404 above, so a refused or deduped submit leaves no orphan
+    // document in LubeLogger. Never fatal, as on /api/fuelup — see
+    // $lib/server/photo-upload.ts. Unit suffix as on fuel: odometer-12345km.jpg
+    // on a km instance.
+    const unit = env.lubeloggerDistanceUnit === 'km' ? 'km' : 'mi';
+    const { files, photoWarning } = await uploadPhotos(
+      client,
+      image ? [{ file: image, name: `odometer-${input.odometer}${unit}.jpg` }] : [],
+      { maxBytes: env.ocrMaxImageBytes, logger, label: 'odometer' }
+    );
 
     const { recordId } = await client.addOdometerRecord(
       input.vehicleId,
