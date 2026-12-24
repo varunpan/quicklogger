@@ -1,6 +1,6 @@
 import { Queue } from './idb';
 import { loadServerInfo } from './server-info';
-import { toGallons, toLiters } from '$lib/shared/units';
+import { toGallons, toLiters } from '#lib/shared/units.ts';
 import { effectiveVolumeUnit } from './format';
 
 export type LastFillupSource = 'upstream' | 'offline' | null;

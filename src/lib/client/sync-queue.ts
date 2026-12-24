@@ -6,7 +6,7 @@ import {
   type OdometerQueueEntry
 } from './idb';
 import { loadPrefs, DEFAULT_PREFS } from './prefs';
-import type { FuelSubmissionInput, OdometerSubmissionInput } from '$lib/shared/types';
+import type { FuelSubmissionInput, OdometerSubmissionInput } from '#lib/shared/types.ts';
 
 /**
  * Drain the offline submission queues: walk every `'queued'` entry, oldest

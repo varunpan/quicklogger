@@ -1,7 +1,7 @@
 import type { PageLoad } from './$types';
-import { listVehicles, listReminders } from '$lib/client/api';
-import { resolveSelectedVehicle } from '$lib/client/vehicle-resolve';
-import type { Reminder, Vehicle } from '$lib/server/lubelogger';
+import { listVehicles, listReminders } from '#lib/client/api.ts';
+import { resolveSelectedVehicle } from '#lib/client/vehicle-resolve.ts';
+import type { Reminder, Vehicle } from '#lib/server/lubelogger.ts';
 
 export const load: PageLoad = async ({ fetch, url }) => {
   const vehicles = await listVehicles(fetch).catch(() => [] as Vehicle[]);

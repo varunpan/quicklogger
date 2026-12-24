@@ -1,4 +1,4 @@
-import type { VehicleInfo } from '$lib/server/lubelogger';
+import type { VehicleInfo } from '#lib/server/lubelogger.ts';
 
 // Pure display helpers for /stats. Keep the page a thin render and the math
 // here unit-tested. All numbers come straight from LubeLogger; the only thing

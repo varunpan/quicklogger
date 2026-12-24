@@ -27,7 +27,7 @@ const noopLogger = {
   child() {
     return this;
   }
-} as unknown as import('$lib/server/logger').Logger;
+} as unknown as import('#lib/server/logger.ts').Logger;
 
 function event(body: unknown) {
   const request = new Request('http://app/api/fuelup', {

@@ -1,13 +1,13 @@
 import type { PageLoad } from './$types';
-import { browser } from '$app/environment';
-import { listVehicles, listEquipment, getVehicleInfo } from '$lib/client/api';
-import { resolveSelectedVehicle } from '$lib/client/vehicle-resolve';
-import { loadOdometerSnapshot, saveOdometerSnapshot } from '$lib/client/odometer-snapshot';
-import { Queue, OdometerQueue, type OdometerQueueEntry, type QueueEntry } from '$lib/client/idb';
-import { applyPendingEquipment, type EquipmentView } from '$lib/client/equipment-state';
-import { loadOcrAvailability } from '$lib/client/ocr-availability';
-import type { Vehicle } from '$lib/server/lubelogger';
-import type { OcrMode } from '$lib/shared/types';
+import { browser } from '$app/env';
+import { listVehicles, listEquipment, getVehicleInfo } from '#lib/client/api.ts';
+import { resolveSelectedVehicle } from '#lib/client/vehicle-resolve.ts';
+import { loadOdometerSnapshot, saveOdometerSnapshot } from '#lib/client/odometer-snapshot.ts';
+import { Queue, OdometerQueue, type OdometerQueueEntry, type QueueEntry } from '#lib/client/idb.ts';
+import { applyPendingEquipment, type EquipmentView } from '#lib/client/equipment-state.ts';
+import { loadOcrAvailability } from '#lib/client/ocr-availability.ts';
+import type { Vehicle } from '#lib/server/lubelogger.ts';
+import type { OcrMode } from '#lib/shared/types.ts';
 
 /** This device's queue rows (odometer readings and fill-ups); empty when
  *  IndexedDB is unavailable or on the server. */
@@ -64,6 +64,7 @@ function localOdometerMax(
       (includeSynced &&
         e.status === 'synced' &&
         (syncedAfter === undefined || (e.syncedAt ?? e.enqueuedAt) > syncedAfter));
+
     if (counts && e.input.vehicleId === vehicleId && Number.isFinite(e.input.odometer))
       max = Math.max(max ?? 0, e.input.odometer);
   }

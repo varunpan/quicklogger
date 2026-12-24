@@ -32,14 +32,14 @@ The cache name follows a per-build pattern:
 const CACHE = `quicklogger-shell-${version}`;
 ```
 
-where `version` comes from the `$service-worker` virtual module (Vite
-plugin: SvelteKit). A new build cuts a new version, which is how the
+where `version` comes from `$app/env` (the same module the page reads it
+from). A new build cuts a new version, which is how the
 activate handler knows what to prune.
 
-On install, every entry in `[...build, ...files, ...prerendered]` is added to the cache:
+On install, every entry in `toRootPaths([...immutable, ...assets, ...prerendered])` (from `$app/manifest`) is added to the cache:
 
-- `build` — emitted JavaScript and CSS bundles for the app.
-- `files` — anything in `static/` (manifest, icons, etc.).
+- `immutable` — emitted JavaScript and CSS bundles for the app.
+- `assets` — anything in `static/` (manifest, icons, etc.).
 - `prerendered` — the `/offline` SPA shell HTML (the navigation fallback target).
 
 The cache is opaque to the rest of the app — it's only consumed by the
@@ -155,7 +155,7 @@ self.addEventListener('activate', (event) => {
   1. Asks the new controller for its build version over a dedicated
      `MessageChannel` (`SW_VERSION_REQUEST` — answered by the message handler
      below) and only proceeds when it differs from the page's own build
-     version (`version` from `$app/environment`; both sides read
+     version (`version` from `$app/env`; both sides read
      `config.kit.version.name`). A same-version claim is ignored — the page
      already matches the worker's shell.
   2. Caps at **one reload per page build per tab session** via a

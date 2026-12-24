@@ -1,4 +1,4 @@
-import type { Equipment } from '$lib/server/lubelogger';
+import type { Equipment } from '#lib/server/lubelogger.ts';
 import type { OdometerQueueEntry } from './idb';
 
 /** An equipment item as `/odometer` shows it: LubeLogger's state, with any

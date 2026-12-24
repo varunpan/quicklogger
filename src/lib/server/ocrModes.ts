@@ -1,5 +1,5 @@
 import type { Env } from './env';
-import type { OcrMode, OcrResult, OcrPumpResult, OcrOdometerResult } from '$lib/shared/types';
+import type { OcrMode, OcrResult, OcrPumpResult, OcrOdometerResult } from '#lib/shared/types.ts';
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; error: string };
 

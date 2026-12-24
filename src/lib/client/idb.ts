@@ -1,5 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import type { FuelSubmissionInput, OdometerSubmissionInput } from '$lib/shared/types';
+import type { FuelSubmissionInput, OdometerSubmissionInput } from '#lib/shared/types.ts';
 
 // 'queued' = pending replay; 'failed' = 4xx, won't retry; 'synced' = posted
 // successfully, kept as local history for the offline-prefill resolver and

@@ -3,9 +3,9 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
 import { GET, _buildServerInfo, _isUpdateAvailable } from './+server';
-import { _resetReleaseCache, type GithubRelease } from '$lib/server/github-release';
-import type { LubeLoggerInfo, LubeLoggerVersion } from '$lib/server/lubelogger';
-import { LubeLoggerError } from '$lib/server/lubelogger';
+import { _resetReleaseCache, type GithubRelease } from '#lib/server/github-release.ts';
+import type { LubeLoggerInfo, LubeLoggerVersion } from '#lib/server/lubelogger.ts';
+import { LubeLoggerError } from '#lib/server/lubelogger.ts';
 
 const upstream = setupServer();
 beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
@@ -25,7 +25,7 @@ const noopLogger = {
   child() {
     return this;
   }
-} as unknown as import('$lib/server/logger').Logger;
+} as unknown as import('#lib/server/logger.ts').Logger;
 
 function event() {
   return { locals: { logger: noopLogger, requestId: 't' } } as unknown as Parameters<typeof GET>[0];

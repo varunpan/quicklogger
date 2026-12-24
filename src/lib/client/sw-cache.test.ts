@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { navigationFallback, precacheShell, networkFirst } from './sw-cache';
+import { navigationFallback, precacheShell, networkFirst, toRootPaths } from './sw-cache';
 
 // Minimal Cache double: a Map keyed on the request URL (or a raw string key).
 function fakeCache() {
@@ -220,5 +220,20 @@ describe('networkFirst', () => {
       await Promise.all(pending);
       expect(await cache.match(req)).toBeUndefined();
     });
+  });
+});
+
+describe('toRootPaths', () => {
+  it('turns base-relative manifest paths into root-absolute precache URLs', () => {
+    expect(
+      toRootPaths([
+        { path: '_app/immutable/entry/app.js' },
+        { path: 'offline' },
+        { path: 'manifest.webmanifest' }
+      ])
+    ).toEqual(['/_app/immutable/entry/app.js', '/offline', '/manifest.webmanifest']);
+  });
+  it('never emits a protocol-relative //path', () => {
+    expect(toRootPaths([{ path: '/offline' }, { path: '//x' }])).toEqual(['/offline', '/x']);
   });
 });

@@ -9,12 +9,12 @@ const noopLogger = {
   child() {
     return this;
   }
-} as import('$lib/server/logger').Logger;
+} as import('#lib/server/logger.ts').Logger;
 
 function makeEvent(
   body: unknown,
   headers: Record<string, string> = {},
-  logger: import('$lib/server/logger').Logger = noopLogger,
+  logger: import('#lib/server/logger.ts').Logger = noopLogger,
   ip = '127.0.0.1'
 ): import('@sveltejs/kit').RequestEvent {
   return {
@@ -100,7 +100,7 @@ describe('POST /api/log', () => {
       child() {
         return this;
       }
-    } as unknown as import('$lib/server/logger').Logger;
+    } as unknown as import('#lib/server/logger.ts').Logger;
 
     const res = await POST(
       makeEvent(

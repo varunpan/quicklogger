@@ -1,6 +1,6 @@
-import type { LubeLoggerClient, UploadedFile } from '$lib/server/lubelogger';
-import type { Logger } from '$lib/server/logger';
-import { sniffImageType } from '$lib/server/ocr';
+import type { LubeLoggerClient, UploadedFile } from '#lib/server/lubelogger.ts';
+import type { Logger } from '#lib/server/logger.ts';
+import { sniffImageType } from '#lib/server/ocr.ts';
 
 /** Server-side diagnostic string for a photo that didn't attach. Not
  *  user-facing — the pages map any truthy `photoWarning` to one fixed toast. */

@@ -1,5 +1,5 @@
 import { getOcrStatus } from './api';
-import type { OcrMode, OcrStatus } from '$lib/shared/types';
+import type { OcrMode, OcrStatus } from '#lib/shared/types.ts';
 
 export interface OcrAvailability {
   ocrEnabled: boolean;

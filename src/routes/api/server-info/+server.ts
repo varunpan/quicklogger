@@ -1,13 +1,13 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { lubeloggerFromEnv } from '$lib/server/lubeloggerProxy';
+import { lubeloggerFromEnv } from '#lib/server/lubeloggerProxy.ts';
 import {
   LubeLoggerError,
   type LubeLoggerInfo,
   type LubeLoggerVersion
-} from '$lib/server/lubelogger';
-import { getLatestRelease, type GithubRelease } from '$lib/server/github-release';
-import type { ServerInfo } from '$lib/shared/types';
+} from '#lib/server/lubelogger.ts';
+import { getLatestRelease, type GithubRelease } from '#lib/server/github-release.ts';
+import type { ServerInfo } from '#lib/shared/types.ts';
 
 // __APP_VERSION__ is a Vite compile-time define (vite.config.ts). It is NOT
 // defined under vitest, so guard with typeof — same pattern as hooks.server.ts.

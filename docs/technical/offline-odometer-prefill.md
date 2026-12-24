@@ -133,7 +133,7 @@ resolver returns whatever it can from the other source.
 
 The loader is universal (runs on the server during SSR, in the browser
 during client navigation / PWA refresh). The cache write and the resolver
-call are gated on `import { browser } from '$app/environment'` because
+call are gated on `import { browser } from '$app/env'` because
 neither `localStorage` nor IndexedDB exist server-side.
 
 Flow:
@@ -190,8 +190,8 @@ Two changes:
 ## Service worker (`src/service-worker/index.ts`) / replay loop (`src/lib/client/sync-queue.ts`)
 
 The replay loop itself lives in `syncQueue()` in `sync-queue.ts`, not in
-`service-worker.ts` — it was extracted so it's unit-testable independent
-of the SW runtime. `service-worker.ts` only imports `syncQueue` and
+`service-worker/index.ts` — it was extracted so it's unit-testable independent
+of the SW runtime. `service-worker/index.ts` only imports `syncQueue` and
 invokes it from its `message` handler
 (`event.waitUntil(syncQueue(undefined, data.historyKeepPerVehicle))`); see
 [`offline-queue.md`](./offline-queue.md) for the full trigger/message

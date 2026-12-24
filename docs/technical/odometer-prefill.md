@@ -67,7 +67,7 @@ rendered in the instance's distance unit (mi or km).
 ## Lifecycle
 
 1. `+page.ts` `load` picks the active vehicle via the shared
-   `resolveSelectedVehicle` (`$lib/client/vehicle-resolve`) — the same
+   `resolveSelectedVehicle` (`#lib/client/vehicle-resolve.ts`) — the same
    `?vehicleId=` → `prefs.lastVehicleId` → `vehicles[0]` chain `/history`,
    `/maintenance` and `/stats` use — then fetches that vehicle's last
    fillup. `data.lastFuelup` is **not** a raw upstream `GasRecord`: the

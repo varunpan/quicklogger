@@ -62,9 +62,10 @@ All notable changes to this project are documented here. Format roughly follows 
 
 ### Changed
 
+- SvelteKit 3 (3.5.3) and adapter-node 6. No user-visible change.
 - `/api/fuelup`'s duplicate guard and the Content-Length pre-check used by
   `/api/fuelup` and `/api/ocr` moved to shared modules
-  (`$lib/server/idempotency.ts`, `$lib/server/contentLength.ts`) so
+  (`#lib/server/idempotency.ts`, `#lib/server/contentLength.ts`) so
   `/api/odometer` reuses them. No behaviour change; the existing tests are
   unchanged.
 - **Queue replay is sturdier, for fill-ups too.** One entry's storage error
@@ -83,10 +84,15 @@ All notable changes to this project are documented here. Format roughly follows 
 - History's footer now reads "Only fillups and odometer readings logged
   through this PWA appear here."
 - The fill-up photo gate (size and image-type check, then the upload) moved
-  to a shared module, `$lib/server/photo-upload.ts`, which Log Odometer uses
+  to a shared module, `#lib/server/photo-upload.ts`, which Log Odometer uses
   too. One small change for fill-ups: a photo that can't be read is now
   skipped with the "photo couldn't be attached" warning instead of failing
   the save.
+
+### Security
+
+- Clears the high-severity kit advisory (remote-functions form-parsing DoS) that
+  failed CI's audit gate. Quicklogger never used remote functions.
 
 ### Fixed
 

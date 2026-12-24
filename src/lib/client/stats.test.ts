@@ -6,7 +6,7 @@ import {
   reminderSummary,
   purchasePrice
 } from './stats';
-import type { VehicleInfo } from '$lib/server/lubelogger';
+import type { VehicleInfo } from '#lib/server/lubelogger.ts';
 
 function makeInfo(overrides: Partial<VehicleInfo> = {}): VehicleInfo {
   return {

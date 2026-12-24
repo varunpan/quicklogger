@@ -5,8 +5,14 @@ import type {
   OcrStatus,
   OcrMode,
   OdometerSubmissionInput
-} from '$lib/shared/types';
-import type { Vehicle, GasRecord, Reminder, VehicleInfo, Equipment } from '$lib/server/lubelogger';
+} from '#lib/shared/types.ts';
+import type {
+  Vehicle,
+  GasRecord,
+  Reminder,
+  VehicleInfo,
+  Equipment
+} from '#lib/server/lubelogger.ts';
 import type { Rotation, NormalizedRect } from './image';
 
 /** Error thrown for a non-ok response from quicklogger's own API. `status`

@@ -22,7 +22,7 @@ const noopLogger = {
   child() {
     return this;
   }
-} as unknown as import('$lib/server/logger').Logger;
+} as unknown as import('#lib/server/logger.ts').Logger;
 
 function eventFor(vehicleId?: string) {
   const u = new URL('http://localhost/api/vehicle/odometer-records');

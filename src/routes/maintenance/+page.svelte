@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { Reminder, ReminderUrgency } from '$lib/server/lubelogger';
+  import type { Reminder, ReminderUrgency } from '#lib/server/lubelogger.ts';
   import {
     formatOdometer,
     formatDueDate,
     humanCountdown,
     effectiveDistanceUnit
-  } from '$lib/client/format';
-  import VehicleCard from '$lib/client/VehicleCard.svelte';
-  import VehicleIdentifiersCard from '$lib/client/VehicleIdentifiersCard.svelte';
+  } from '#lib/client/format.ts';
+  import VehicleCard from '#lib/client/VehicleCard.svelte';
+  import VehicleIdentifiersCard from '#lib/client/VehicleIdentifiersCard.svelte';
 
   let { data } = $props();
 

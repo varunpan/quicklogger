@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import type { Rotation, NormalizedRect } from './image';
-  import type { OcrMode } from '$lib/shared/types';
+  import type { OcrMode } from '#lib/shared/types.ts';
   import CropOverlay from './CropOverlay.svelte';
   import { displayToSource, sourceToDisplay, viewportToBase, MAX_ZOOM } from './cropCoords';
 

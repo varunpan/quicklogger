@@ -1,5 +1,5 @@
 import { formatCost } from './format';
-import { toGallons, toLiters, type VolumeUnit } from '$lib/shared/units';
+import { toGallons, toLiters, type VolumeUnit } from '#lib/shared/units.ts';
 import type { ConvertedSnapshot } from './idb';
 
 export interface UnitPriceInput {

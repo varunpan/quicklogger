@@ -13,7 +13,7 @@ The page is reached four ways:
 1. **From the drawer.** The user taps `Maintenance` in the
    hamburger menu. The loader resolves the active vehicle via the
    shared `resolveSelectedVehicle()` helper
-   (`$lib/client/vehicle-resolve.ts`): fallback chain
+   (`#lib/client/vehicle-resolve.ts`): fallback chain
    `URL ?vehicleId= → prefs.lastVehicleId → vehicles[0].id`.
 2. **As a post-submit redirect.** After a successful fuel
    submission on `/`, the submit handler calls
@@ -65,7 +65,7 @@ goto('/maintenance')                  (no query, loader uses prefs.lastVehicleId
 /maintenance loader (+page.ts)
       │
       ├── pick vehicleId from URL → prefs.lastVehicleId → vehicles[0].id
-      ├── call listReminders(id) from $lib/client/api
+      ├── call listReminders(id) from #lib/client/api
       │     └── fetch('/api/vehicle/reminders?vehicleId=' + id)
       │           └── server route → LubeLoggerClient.listReminders(id)
       │                 └── GET {LUBELOGGER_URL}/api/vehicle/reminders?vehicleId=id
@@ -97,7 +97,7 @@ Server-side mapping lives in `src/lib/server/lubeloggerProxy.ts`'s
 `api/vehicle/reminders/+server.ts` itself has no mapping of its own,
 just a 16-line delegation. Any `LubeLoggerError` (4xx or 5xx) becomes
 a 502 on the quicklogger side; anything else thrown becomes a 500.
-The client helper (`listReminders` in `$lib/client/api.ts`, via
+The client helper (`listReminders` in `#lib/client/api.ts`, via
 `throwIfNotOk`) turns non-200 into a thrown `ApiError` — an `Error`
 subclass carrying `.status` — but the loader (`src/routes/maintenance/+page.ts`)
 keeps only `(err as Error).message` when populating `error`, so the
@@ -158,7 +158,7 @@ offline glance becomes a real friction point.
 The surrounding page furniture does lean on shared storage, though. The
 loader resolves the active vehicle through `resolveSelectedVehicle()`,
 which reads `prefs.lastVehicleId` from `localStorage`
-(`$lib/client/vehicle-resolve.ts`). The vehicle card's label and photo
+(`#lib/client/vehicle-resolve.ts`). The vehicle card's label and photo
 come from the service worker's `API_CACHE` (shared with `/api/server-info`,
 see [`service-worker.md`](./service-worker.md)) and image cache
 (`IMG_CACHE`), so the card still paints offline even though the reminder

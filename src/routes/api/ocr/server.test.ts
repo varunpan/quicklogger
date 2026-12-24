@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GET, POST, _contentLengthExceeds, _resetForTests } from './+server';
-import { _resetChainMemoForTests } from '$lib/server/ocr';
+import { _resetChainMemoForTests } from '#lib/server/ocr.ts';
 
 const ollamaServer = setupServer();
 beforeAll(() => ollamaServer.listen({ onUnhandledRequest: 'bypass' }));
@@ -60,7 +60,7 @@ const noopLogger = {
   child() {
     return this;
   }
-} as unknown as import('$lib/server/logger').Logger;
+} as unknown as import('#lib/server/logger.ts').Logger;
 
 function makeRequest(form: FormData, ip = '127.0.0.1'): Parameters<typeof POST>[0] {
   return {
@@ -87,13 +87,13 @@ function spyLogger() {
     child() {
       return this;
     }
-  } as unknown as import('$lib/server/logger').Logger;
+  } as unknown as import('#lib/server/logger.ts').Logger;
   return { logger, calls };
 }
 
 function makeRequestWithLogger(
   form: FormData,
-  logger: import('$lib/server/logger').Logger,
+  logger: import('#lib/server/logger.ts').Logger,
   ip = '127.0.0.1'
 ): Parameters<typeof POST>[0] {
   return {
@@ -175,7 +175,7 @@ describe('GET /api/ocr', () => {
     const capturing = {
       ...noopLogger,
       info: (msg: string, ctx?: Record<string, unknown>) => infos.push({ msg, ctx })
-    } as unknown as import('$lib/server/logger').Logger;
+    } as unknown as import('#lib/server/logger.ts').Logger;
     const event = {
       locals: { logger: capturing, requestId: 't' }
     } as unknown as Parameters<typeof GET>[0];
@@ -281,7 +281,7 @@ describe('POST /api/ocr', () => {
       child() {
         return this;
       }
-    } as unknown as import('$lib/server/logger').Logger;
+    } as unknown as import('#lib/server/logger.ts').Logger;
     const event = {
       request: new Request('http://localhost/api/ocr', {
         method: 'POST',

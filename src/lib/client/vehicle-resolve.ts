@@ -1,5 +1,5 @@
-import { loadPrefs } from '$lib/client/prefs';
-import type { Vehicle } from '$lib/server/lubelogger';
+import { loadPrefs } from '#lib/client/prefs.ts';
+import type { Vehicle } from '#lib/server/lubelogger.ts';
 
 /** Shared vehicle-resolution chain for the home (`/`) / history / maintenance /
  *  stats loaders: URL `?vehicleId=` → `prefs.lastVehicleId` → `vehicles[0]` → null.

@@ -62,7 +62,7 @@ v0.4.0 Log Odometer attaches its odometer photo to the odometer record the same 
    - else → `submitFuelup` (JSON) — unchanged path.
 5. Server (multipart, ≥1 image): an early Content-Length pre-guard first rejects (413) bodies over
    2 × `OCR_MAX_IMAGE_MB` + fixed form slack, before parsing buffers anything (mirrors `/api/ocr`;
-   post-parse gates stay authoritative). Then `uploadPhotos` (`$lib/server/photo-upload.ts`) takes
+   post-parse gates stay authoritative). Then `uploadPhotos` (`#lib/server/photo-upload.ts`) takes
    each present part: gate (size ≤ `OCR_MAX_IMAGE_MB`, `sniffImageType` ≠ null) → `uploadDocument`
    → collect `UploadedFile`. Then `addGasRecord(vehicleId, payload, files)` uses the JSON variant. A
    gate/upload/read failure skips that file and sets `photoWarning`; `addGasRecord` failing throws and

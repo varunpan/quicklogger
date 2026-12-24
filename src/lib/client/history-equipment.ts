@@ -1,4 +1,4 @@
-import type { Equipment } from '$lib/server/lubelogger';
+import type { Equipment } from '#lib/server/lubelogger.ts';
 import type { OdometerRecordSummary } from './api';
 
 /**

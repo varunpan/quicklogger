@@ -1,19 +1,19 @@
-/// <reference types="@sveltejs/kit" />
-/// <reference no-default-lib="true"/>
-/// <reference lib="esnext" />
-/// <reference lib="webworker" />
-
-import { build, files, version, prerendered } from '$service-worker';
-import { syncQueue } from '$lib/client/sync-queue';
-import { SW_VERSION_REQUEST } from '$lib/client/sw-update';
-import { navigationFallback, precacheShell, networkFirst } from '$lib/client/sw-cache';
-
-declare const self: ServiceWorkerGlobalScope;
+import { self } from '$app/service-worker';
+import { version } from '$app/env';
+import { immutable, assets, prerendered } from '$app/manifest';
+import { syncQueue } from '#lib/client/sync-queue.ts';
+import { SW_VERSION_REQUEST } from '#lib/client/sw-update.ts';
+import {
+  navigationFallback,
+  precacheShell,
+  networkFirst,
+  toRootPaths
+} from '#lib/client/sw-cache.ts';
 
 const CACHE = `quicklogger-shell-${version}`;
 const IMG_CACHE = 'quicklogger-vehicle-images-v1';
 const API_CACHE = 'quicklogger-api-cache-v1'; // fixed name → survives deploys
-const SHELL = [...build, ...files, ...prerendered]; // precache the /offline shell
+const SHELL = toRootPaths([...immutable, ...assets, ...prerendered]); // precache the /offline shell
 
 self.addEventListener('install', (event) => {
   // precacheShell logs then RETHROWS on failure — a failed precache must

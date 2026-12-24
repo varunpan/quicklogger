@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { loadServerInfo, saveServerInfo } from './server-info';
-import type { ServerInfo } from '$lib/shared/types';
+import type { ServerInfo } from '#lib/shared/types.ts';
 
 const SAMPLE: ServerInfo = {
   reachable: true,

@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { loadEnv } from '$lib/server/env';
-import { LubeLoggerClient } from '$lib/server/lubelogger';
+import { loadEnv } from '#lib/server/env.ts';
+import { LubeLoggerClient } from '#lib/server/lubelogger.ts';
 
 export const GET: RequestHandler = async ({ locals }) => {
   try {

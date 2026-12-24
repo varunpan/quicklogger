@@ -59,7 +59,7 @@ type SwContainer = {
 type Options = {
   serviceWorker: SwContainer;
   reload: () => void;
-  /** This page's build version (`version` from `$app/environment`). */
+  /** This page's build version (`version` from `$app/env`). */
   pageVersion: string;
   /** Where the one-shot marker lives — `sessionStorage` in the app. */
   storage: Pick<Storage, 'getItem' | 'setItem'>;

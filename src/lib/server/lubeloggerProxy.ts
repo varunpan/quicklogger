@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
-import { loadEnv, type Env } from '$lib/server/env';
-import { LubeLoggerClient, LubeLoggerError } from '$lib/server/lubelogger';
-import type { Logger } from '$lib/server/logger';
+import { loadEnv, type Env } from '#lib/server/env.ts';
+import { LubeLoggerClient, LubeLoggerError } from '#lib/server/lubelogger.ts';
+import type { Logger } from '#lib/server/logger.ts';
 
 /** Env-configured LubeLogger client plus the env it was built from — the one
  *  construction site for every route that talks upstream. */

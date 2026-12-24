@@ -1,47 +1,54 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { browser } from '$app/environment';
+  import { browser } from '$app/env';
   import { goto } from '$app/navigation';
-  import { loadPrefs, savePrefs } from '$lib/client/prefs';
-  import { Queue } from '$lib/client/idb';
-  import { toGallons, toLiters } from '$lib/shared/units';
-  import { SUPPORTED_CURRENCIES } from '$lib/shared/currencies';
-  import { submitFuelup, submitFuelupWithPhotos, getFx, postOcr, ApiError } from '$lib/client/api';
-  import { ocrErrorToast } from '$lib/client/ocr-toast';
-  import { resizeForOcr } from '$lib/client/image';
-  import { bufferPickedPhoto, type BufferedPhoto } from '$lib/client/photo-buffer';
-  import type { Vehicle } from '$lib/server/lubelogger';
+  import { loadPrefs, savePrefs } from '#lib/client/prefs.ts';
+  import { Queue } from '#lib/client/idb.ts';
+  import { toGallons, toLiters } from '#lib/shared/units.ts';
+  import { SUPPORTED_CURRENCIES } from '#lib/shared/currencies.ts';
+  import {
+    submitFuelup,
+    submitFuelupWithPhotos,
+    getFx,
+    postOcr,
+    ApiError
+  } from '#lib/client/api.ts';
+  import { ocrErrorToast } from '#lib/client/ocr-toast.ts';
+  import { resizeForOcr } from '#lib/client/image.ts';
+  import { bufferPickedPhoto, type BufferedPhoto } from '#lib/client/photo-buffer.ts';
+  import type { Vehicle } from '#lib/server/lubelogger.ts';
   import type {
     VolumeUnit,
     FuelSubmissionInput,
     OcrPumpResult,
     OcrOdometerResult,
     OcrMode
-  } from '$lib/shared/types';
+  } from '#lib/shared/types.ts';
   import {
     formatOdometer,
     formatLastFillupDate,
     formatCost,
     effectiveVolumeUnit,
     effectiveDistanceUnit
-  } from '$lib/client/format';
-  import { loadServerInfo } from '$lib/client/server-info';
+  } from '#lib/client/format.ts';
+  import { loadServerInfo } from '#lib/client/server-info.ts';
   import {
     loadDismissedUpdateVersion,
     saveDismissedUpdateVersion
-  } from '$lib/client/dismissed-update';
+  } from '#lib/client/dismissed-update.ts';
+
   import {
     evaluateSmartChecks,
     localIsoDate,
     type SmartCheckIssue,
     type LastFuelupForCheck
-  } from '$lib/client/smart-checks';
-  import Icon from '$lib/client/Icon.svelte';
-  import OcrPreview from '$lib/client/OcrPreview.svelte';
-  import VehicleCard from '$lib/client/VehicleCard.svelte';
-  import { genUuid } from '$lib/client/uuid';
-  import { readPhotoDate, interpretPhotoDate, formatLocalDate } from '$lib/client/exif';
-  import type { Rotation, NormalizedRect } from '$lib/client/image';
+  } from '#lib/client/smart-checks.ts';
+  import Icon from '#lib/client/Icon.svelte';
+  import OcrPreview from '#lib/client/OcrPreview.svelte';
+  import VehicleCard from '#lib/client/VehicleCard.svelte';
+  import { genUuid } from '#lib/client/uuid.ts';
+  import { readPhotoDate, interpretPhotoDate, formatLocalDate } from '#lib/client/exif.ts';
+  import type { Rotation, NormalizedRect } from '#lib/client/image.ts';
 
   let { data } = $props();
   const prefs = loadPrefs();
@@ -124,11 +131,13 @@
   let manualFxRate: string = $state('');
   let needsManualFx: boolean = $state(false);
   let submitting: boolean = $state(false);
-  let toast: { kind: 'success' | 'queued' | 'error' | 'warning'; text: string } | null =
-    $state(null);
+
+  let toast: {
+    kind: 'success' | 'queued' | 'error' | 'warning';
+    text: string;
+  } | null = $state(null);
 
   // --- Photo OCR state (v0.2.0+) ---
-
   // Only a backwards reading (detected < last) warns at OCR-confirm time — it's
   // almost always a misread (e.g. a dropped leading digit). The "> 2000 mi
   // above last" case is caught once, at submit, by smart-check E; warning for
@@ -518,6 +527,7 @@
     if (TARGET_UNIT === 'gal' && DIST_UNIT === 'mi') return { value: delta / vol, label: 'MPG' };
     if (TARGET_UNIT === 'L' && DIST_UNIT === 'km')
       return { value: (100 * vol) / delta, label: 'L/100km' };
+
     return null;
   });
 
@@ -530,6 +540,7 @@
     const od = Number(odometer);
     const vol = Number(volume);
     const c = Number(cost);
+
     return (
       Number.isFinite(od) &&
       od > 0 &&
@@ -794,7 +805,7 @@
         stroke-linecap="round"
         aria-hidden="true"
       >
-        <line x1="6" y1="6" x2="18" y2="18" /><line x1="6" y1="18" x2="18" y2="6" />
+        <line x1="6" y1="6" x2="18" y2="18"></line><line x1="6" y1="18" x2="18" y2="6"></line>
       </svg>
     </button>
   </div>
@@ -831,6 +842,7 @@
       </div>
     </div>
   {/if}
+
   <VehicleCard {vehicle} onclick={() => navigateToVehicles()} />
 
   {#if pumpModeEnabled() || odoModeEnabled()}
@@ -1134,9 +1146,9 @@
       class:bg-zinc-800={!isFillToFull}
       class:text-zinc-400={!isFillToFull}
       onclick={() => (isFillToFull = !isFillToFull)}
+      >{isFillToFull ? '✓ Fill to full' : 'Fill to full'}</button
     >
-      {isFillToFull ? '✓ Fill to full' : 'Fill to full'}
-    </button>
+
     <button
       type="button"
       class="rounded-xl py-2 text-sm font-semibold"
@@ -1229,7 +1241,7 @@
             stroke="white"
             stroke-width="3"
             stroke-linecap="round"
-            stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg
+            stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg
           >
         </span>
       {:else}

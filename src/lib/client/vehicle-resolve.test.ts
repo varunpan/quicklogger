@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { resolveSelectedVehicle } from './vehicle-resolve';
 import { savePrefs } from './prefs';
-import type { Vehicle } from '$lib/server/lubelogger';
+import type { Vehicle } from '#lib/server/lubelogger.ts';
 
 const VEHICLES: Vehicle[] = [
   { id: 1, make: 'Honda', model: 'Civic Si' },

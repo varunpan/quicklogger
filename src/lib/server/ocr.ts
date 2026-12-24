@@ -8,7 +8,7 @@ import {
 } from './ocrProviders';
 import { MODES } from './ocrModes';
 import type { ModeContract, PromptContext } from './ocrModes';
-import type { OcrMode, OcrResult } from '$lib/shared/types';
+import type { OcrMode, OcrResult } from '#lib/shared/types.ts';
 import type { Logger } from './logger';
 
 // No-op logger used when runOcrPipeline is called without one. Lets callers

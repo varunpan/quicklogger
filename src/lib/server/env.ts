@@ -1,4 +1,4 @@
-import type { LubeLoggerVolumeUnit, LubeLoggerDistanceUnit } from '$lib/shared/units';
+import type { LubeLoggerVolumeUnit, LubeLoggerDistanceUnit } from '#lib/shared/units.ts';
 
 export type FxProviderName = 'frankfurter' | 'erapi' | 'fawazahmed';
 export type OcrSlotName = 'ollama-local' | 'ollama-cloud' | 'openrouter' | 'openai-compatible';
