@@ -17,7 +17,7 @@
  * pattern, which here means:
  *
  * 1. Ask the new controller for its build version (MessageChannel round-trip;
- *    the SW answers `SW_VERSION_REQUEST` — see src/service-worker.ts) and
+ *    the SW answers `SW_VERSION_REQUEST` — see src/service-worker/index.ts) and
  *    reload only when it differs from this page's build version. A
  *    same-version claim is noise: the page already matches the worker's
  *    shell, so reloading buys nothing and risks the loop.

@@ -335,7 +335,7 @@ IndexedDB enqueue succeeds, and deliberately left in place (for a retry)
 if the enqueue itself fails. Details:
 [`docs/technical/attach-ocr-photo.md`](technical/attach-ocr-photo.md).
 
-### Service worker (`src/service-worker.ts`)
+### Service worker (`src/service-worker/index.ts`)
 
 App-shell precache + network-first routing for `/api/*` + message-driven queue replay (no BackgroundSync). `/api/vehicles` and `/api/server-info` each get a dedicated network-first branch (shared `networkFirst` helper, cached in `API_CACHE`) ahead of the generic `/api/*` branch, so a cold offline start still has a vehicle list and unit/currency settings to render instead of falling through to the generic branch's uncached 504. Details: [`docs/technical/service-worker.md`](./technical/service-worker.md).
 

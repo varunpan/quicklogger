@@ -187,7 +187,7 @@ Two changes:
    On the next page navigation / PWA relaunch, the resolver has this row
    available as a fallback when upstream is unreachable.
 
-## Service worker (`src/service-worker.ts`) / replay loop (`src/lib/client/sync-queue.ts`)
+## Service worker (`src/service-worker/index.ts`) / replay loop (`src/lib/client/sync-queue.ts`)
 
 The replay loop itself lives in `syncQueue()` in `sync-queue.ts`, not in
 `service-worker.ts` — it was extracted so it's unit-testable independent

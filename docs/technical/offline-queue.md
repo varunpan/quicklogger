@@ -122,7 +122,7 @@ renders straight out of IndexedDB, so the amber **Queued** badge is durable
 proof the entry landed and the page works with no network at all. `/maintenance`
 fetches reminders and would meet an offline user with its "couldn't reach
 LubeLogger" banner. The loader's `/api/vehicles` call is served network-first
-**from the SW cache** offline (`src/service-worker.ts`) — the same cache the
+**from the SW cache** offline (`src/service-worker/index.ts`) — the same cache the
 offline form already depends on for its vehicle list.
 
 Navigation is reached only on a **successful** enqueue. If IDB itself fails
@@ -133,14 +133,14 @@ Navigation is reached only on a **successful** enqueue. If IDB itself fails
 
 The replay loop lives in `syncQueue()` in `src/lib/client/sync-queue.ts` —
 extracted from the service worker so it's unit-testable (it depends only on
-`Queue` + `fetch`). `src/service-worker.ts` imports it and invokes it from the
+`Queue` + `fetch`). `src/service-worker/index.ts` imports it and invokes it from the
 `message` handler.
 
 ### Trigger
 
 The replay is **message-driven**, not Background-Sync-driven. There is
 no `sync` event listener and no `sync.register()` call anywhere in the
-codebase (verified in `src/service-worker.ts`). Instead:
+codebase (verified in `src/service-worker/index.ts`). Instead:
 
 - `src/routes/+layout.svelte` registers the service worker `onMount`, then
   hands the flush-trigger wiring to `registerSyncTriggers()`
