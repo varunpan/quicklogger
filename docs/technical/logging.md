@@ -16,7 +16,7 @@ JSON-per-line server logger with per-request `request_id`, secret redaction, opt
 - [`src/routes/api/*/+server.ts`](../../src/routes/api/) — every route picks up `locals.logger` + passes it into the consumer module; `LubeLoggerError` catches return a generic `{ error }` (upstream status/body stay in the `lubelogger non-ok` log line), and generic catch arms log the exception (`* failed` at error level) instead of echoing `err.message` to the client.
 - [`src/routes/api/log/+server.ts`](../../src/routes/api/log/+server.ts) — forwarding endpoint for client / sw records; rate limit 60/min/IP, size caps 100kb/batch, 8kb/record, 20 records/batch. The batch cap is checked against the advertised `Content-Length` before the body is buffered (early 413) and re-checked on the buffered text for chunked/lying-header bodies. Expired per-IP buckets are swept opportunistically (at most once per minute) so IPs that never return can't grow the in-memory map unboundedly.
 - [`src/lib/client/logger.ts`](../../src/lib/client/logger.ts) — buffered client logger, `fetch` wrapper for X-Request-ID capture, `sendBeacon` on `beforeunload`, secret redaction, per-record 4 KiB `ctx` truncation (`MAX_RECORD_BYTES`, see below).
-- [`src/service-worker.ts`](../../src/service-worker.ts) — `error` + `unhandledrejection` listeners, sw install-failure beacon.
+- [`src/service-worker/index.ts`](../../src/service-worker/index.ts) — `error` + `unhandledrejection` listeners, sw install-failure beacon.
 
 ## Data model
 

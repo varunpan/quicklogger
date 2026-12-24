@@ -23,7 +23,7 @@ network fails.
 | `src/routes/offline/+page.svelte` | Minimal carrier copy; shown only on a direct `/offline` visit.                                                                                               |
 | `src/hooks.server.ts`             | `building` guard short-circuits `handle` during prerender (no env, no boot).                                                                                 |
 | `svelte.config.js`                | `paths.relative = false` — absolute `/_app/…` asset URLs.                                                                                                    |
-| `src/service-worker.ts`           | Precaches `...prerendered`; navigation + `/api/vehicles` + `/api/server-info` branches; `API_CACHE` whitelist.                                               |
+| `src/service-worker/index.ts`     | Precaches `...prerendered`; navigation + `/api/vehicles` + `/api/server-info` branches; `API_CACHE` whitelist.                                               |
 | `src/lib/client/sw-cache.ts`      | Pure, unit-tested `navigationFallback` + `networkFirst` + `precacheShell` (install-time; a rejection propagates so a failed precache aborts the new worker). |
 | `src/lib/client/cache-warm.ts`    | Post-`ready` one-shot `GET /api/vehicles` so SSR'd page loads still warm `API_CACHE`.                                                                        |
 | `src/routes/+page.svelte`         | Reactive `online` flag → offline banner + `Save offline` button label.                                                                                       |

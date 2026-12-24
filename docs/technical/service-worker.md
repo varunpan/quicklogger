@@ -2,7 +2,7 @@
 
 ## Overview
 
-The service worker (`src/service-worker.ts`) has four responsibilities:
+The service worker (`src/service-worker/index.ts`) has four responsibilities:
 
 1. Precache the app shell — including the prerendered `/offline` SPA shell — so
    the PWA launches instantly and an offline cold-start renders the real app
@@ -436,7 +436,7 @@ The service worker does **not** register for the BackgroundSync API:
 
 - No `self.addEventListener('sync', ...)` listener.
 - No `registration.sync.register('...')` call anywhere in the codebase
-  (verified in `src/service-worker.ts`, `src/routes/+layout.svelte`, and
+  (verified in `src/service-worker/index.ts`, `src/routes/+layout.svelte`, and
   `src/lib/client/sync-trigger.ts`).
 
 Why: iOS doesn't fire BackgroundSync events reliably. The
@@ -467,7 +467,7 @@ The OCR endpoint is intentionally **not cached and not queued for replay**:
   (c) an OCR result arriving minutes later out-of-context is worse UX
   than no OCR at all.
 
-No code change required in `src/service-worker.ts` — the existing
+No code change required in `src/service-worker/index.ts` — the existing
 network-first `/api/` branch is already correct for OCR's needs.
 
 ## Cross-references

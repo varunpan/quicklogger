@@ -74,7 +74,7 @@ all convert locally for rendering — none of them touch what gets submitted.
 - **Offline warm-up.** The layout's boot-refresh (`+layout.svelte`'s
   `fetch('/api/server-info')`) is what feeds `localStorage`, and that fetch is
   itself service-worker-cached: `/api/server-info` is a network-first branch in
-  `src/service-worker.ts` backed by the fixed `API_CACHE` bucket (same policy
+  `src/service-worker/index.ts` backed by the fixed `API_CACHE` bucket (same policy
   and cache as `/api/vehicles`; see
   [`docs/technical/service-worker.md`](./service-worker.md)). So an offline
   reload with a warm SW cache still gets a real `res.ok` response and
