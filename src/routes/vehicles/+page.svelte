@@ -1,9 +1,9 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { savePrefs } from '$lib/client/prefs';
-  import { vehicleLabel } from '$lib/client/format';
-  import VehicleImage from '$lib/client/VehicleImage.svelte';
+  import { savePrefs } from '#lib/client/prefs.ts';
+  import { vehicleLabel } from '#lib/client/format.ts';
+  import VehicleImage from '#lib/client/VehicleImage.svelte';
 
   let { data } = $props();
 

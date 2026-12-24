@@ -71,7 +71,7 @@ interface ConvertedSnapshot {
    server already computed at submit time; persisting it keeps `/history`
    offline and uses the **fillup-day** rate, not today's.
 2. **Converted unit follows the instance unit, cached the same way as currency.**
-   `instanceUnit` comes from `effectiveVolumeUnit()` (`$lib/client/format`), which
+   `instanceUnit` comes from `effectiveVolumeUnit()` (`#lib/client/format.ts`), which
    reads the LubeLogger instance's `LUBELOGGER_VOLUME_UNIT` from the cached
    `/api/server-info` response — `'gal'` fallback on a cold cache/SSR, corrected
    by the layout's boot refresh. Same pattern and fallback semantics as

@@ -1,4 +1,9 @@
-import { toGallons, toLiters, type VolumeUnit, type LubeLoggerVolumeUnit } from '$lib/shared/units';
+import {
+  toGallons,
+  toLiters,
+  type VolumeUnit,
+  type LubeLoggerVolumeUnit
+} from '#lib/shared/units.ts';
 import type { CurrencyService } from './currency';
 
 export interface FuelInput {

@@ -3,8 +3,8 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from
 import { setupServer } from 'msw/node';
 import { http, HttpResponse, delay } from 'msw';
 import { POST, _resetForTests, _initialOdometerFor, _findReplayMatch } from './+server';
-import type { OdometerRecord } from '$lib/server/lubelogger';
-import { loadEnv } from '$lib/server/env';
+import type { OdometerRecord } from '#lib/server/lubelogger.ts';
+import { loadEnv } from '#lib/server/env.ts';
 
 const upstream = setupServer();
 beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
@@ -25,7 +25,7 @@ const noopLogger = {
   child() {
     return this;
   }
-} as unknown as import('$lib/server/logger').Logger;
+} as unknown as import('#lib/server/logger.ts').Logger;
 
 function postEvent(body: unknown, headers: Record<string, string> = {}) {
   const request = new Request('http://localhost/api/odometer', {

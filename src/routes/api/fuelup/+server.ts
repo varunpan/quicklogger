@@ -1,21 +1,21 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { loadEnv } from '$lib/server/env';
-import { lubeloggerFromEnv } from '$lib/server/lubeloggerProxy';
-import { LubeLoggerError } from '$lib/server/lubelogger';
-import type { GasRecord } from '$lib/server/lubelogger';
-import { uploadPhotos } from '$lib/server/photo-upload';
+import { loadEnv } from '#lib/server/env.ts';
+import { lubeloggerFromEnv } from '#lib/server/lubeloggerProxy.ts';
+import { LubeLoggerError } from '#lib/server/lubelogger.ts';
+import type { GasRecord } from '#lib/server/lubelogger.ts';
+import { uploadPhotos } from '#lib/server/photo-upload.ts';
 import {
   CurrencyService,
   JsonFileStore,
   realFetcher,
   FxUnavailableError
-} from '$lib/server/currency';
-import { convertSubmission } from '$lib/server/convert';
-import { getLogger } from '$lib/server/logger';
-import { IdempotencyWindow, jsonResponse, type SubmitResult } from '$lib/server/idempotency';
-import { contentLengthExceeds } from '$lib/server/contentLength';
-import type { FuelSubmissionInput } from '$lib/shared/types';
+} from '#lib/server/currency.ts';
+import { convertSubmission } from '#lib/server/convert.ts';
+import { getLogger } from '#lib/server/logger.ts';
+import { IdempotencyWindow, jsonResponse, type SubmitResult } from '#lib/server/idempotency.ts';
+import { contentLengthExceeds } from '#lib/server/contentLength.ts';
+import type { FuelSubmissionInput } from '#lib/shared/types.ts';
 
 let cur: CurrencyService | null = null;
 
@@ -207,7 +207,7 @@ function dedupeFilenames(items: Array<{ name: string }>): void {
 async function submitToLubeLogger(
   input: FuelSubmissionInput,
   images: { pump: File | null; odometer: File | null },
-  logger: import('$lib/server/logger').Logger
+  logger: import('#lib/server/logger.ts').Logger
 ): Promise<SubmitResult> {
   try {
     const { client, env } = lubeloggerFromEnv(logger);

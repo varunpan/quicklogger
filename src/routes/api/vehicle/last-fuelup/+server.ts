@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { parseVehicleId, withLubeLogger } from '$lib/server/lubeloggerProxy';
-import type { GasRecord } from '$lib/server/lubelogger';
+import { parseVehicleId, withLubeLogger } from '#lib/server/lubeloggerProxy.ts';
+import type { GasRecord } from '#lib/server/lubelogger.ts';
 
 function parseDate(s: string): number {
   // Wire is ISO YYYY-MM-DD under culture-invariant: true.

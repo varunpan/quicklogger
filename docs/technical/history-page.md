@@ -11,13 +11,13 @@ in [`idb-and-api.md`](./idb-and-api.md).
 Read-only, client-side-only. The page itself only fetches via the
 loader's `listVehicles` call to populate the picker; the rendered
 `<VehicleCard>` additionally loads the vehicle photo through
-`GET /api/vehicle/image?vehicleId=N` (`$lib/client/VehicleImage.svelte`).
+`GET /api/vehicle/image?vehicleId=N` (`#lib/client/VehicleImage.svelte`).
 All card content comes from `Queue.list()` in `onMount`. User-facing copy:
 [`docs/user/app-pages.md` § History](../user/app-pages.md#history-history).
 
 ## Files touched
 
-- `src/routes/history/+page.ts` — vehicle resolution via the shared `resolveSelectedVehicle()` (`$lib/client/vehicle-resolve.ts`, URL → prefs → vehicles[0]); returns `{ vehicle, vehicles }`.
+- `src/routes/history/+page.ts` — vehicle resolution via the shared `resolveSelectedVehicle()` (`#lib/client/vehicle-resolve.ts`, URL → prefs → vehicles[0]); returns `{ vehicle, vehicles }`.
 - `src/routes/history/+page.svelte` — single-file page: state, derivation, render.
 - `src/lib/client/format.ts` — seven helpers: `formatIsoDate`, `formatOdometer`, `formatCost`, `effectiveCurrencyCode`, `effectiveVolumeUnit`, `effectiveDistanceUnit`, `parseIsoLocal` — used across the card date, odometer, and unit-price lines.
 - `src/lib/client/unit-price.ts` — `unitPriceDisplay()`, the per-card unit-price line (see § _Locale-dynamic rendering_ and [`fillup-unit-price.md`](./fillup-unit-price.md)).
@@ -58,7 +58,7 @@ Page-local state:
 | `loading`          | `boolean`                | True until `onMount` finishes.                                                                                                 |
 | `error`            | `string \| null`         | Set if `Queue.open()` or `Queue.list()` throws.                                                                                |
 | `visible`          | `QueueEntry[]` (derived) | `allEntries` filtered by active vehicle + sorted.                                                                              |
-| (picker card)      | —                        | Rendered by the shared `<VehicleCard>` (`$lib/client/VehicleCard.svelte`), which labels via `vehicleLabel()` from `format.ts`. |
+| (picker card)      | —                        | Rendered by the shared `<VehicleCard>` (`#lib/client/VehicleCard.svelte`), which labels via `vehicleLabel()` from `format.ts`. |
 | `emptyCopy`        | `string` (derived)       | Picks between two empty-state strings.                                                                                         |
 
 ## Lifecycle / control flow
@@ -148,7 +148,7 @@ Three instance consts are resolved once at module top —
 distance unit — `` `${formatOdometer(String(entry.input.odometer))}
 ${distUnit}` `` (`:116`) — same instance-unit source as the log page's
 `DIST_UNIT`, maintenance's due-distance lines, and stats' odometer line
-(#69). The unit-price line (`unitPriceDisplay()`, `$lib/client/unit-price.ts`)
+(#69). The unit-price line (`unitPriceDisplay()`, `#lib/client/unit-price.ts`)
 compares each entry's own volume unit and currency against
 `instanceUnit` / `instanceCurrency` to decide whether a converted half
 renders alongside the actual figure.

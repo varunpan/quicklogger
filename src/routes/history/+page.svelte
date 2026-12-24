@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Queue, OdometerQueue, type QueueEntry, type OdometerQueueEntry } from '$lib/client/idb';
+  import {
+    Queue,
+    OdometerQueue,
+    type QueueEntry,
+    type OdometerQueueEntry
+  } from '#lib/client/idb.ts';
   import {
     formatIsoDate,
     formatOdometer,
@@ -9,17 +14,17 @@
     effectiveVolumeUnit,
     effectiveDistanceUnit,
     parseIsoLocal
-  } from '$lib/client/format';
-  import { unitPriceDisplay } from '$lib/client/unit-price';
-  import { listOdometerRecords, listEquipment } from '$lib/client/api';
+  } from '#lib/client/format.ts';
+  import { unitPriceDisplay } from '#lib/client/unit-price.ts';
+  import { listOdometerRecords, listEquipment } from '#lib/client/api.ts';
   import {
     equipmentByReading,
     loadEquipmentByReading,
     saveEquipmentByReading,
     readingKey,
     type EquipmentByReading
-  } from '$lib/client/history-equipment';
-  import VehicleCard from '$lib/client/VehicleCard.svelte';
+  } from '#lib/client/history-equipment.ts';
+  import VehicleCard from '#lib/client/VehicleCard.svelte';
 
   let { data } = $props();
 

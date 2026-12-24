@@ -2,13 +2,13 @@
   import '../app.css';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { version } from '$app/environment';
-  import Icon from '$lib/client/Icon.svelte';
-  import { clientLogger, installClientLogger } from '$lib/client/logger';
-  import { loadServerInfo, saveServerInfo } from '$lib/client/server-info';
-  import { registerSyncTriggers } from '$lib/client/sync-trigger';
-  import { warmVehiclesCache } from '$lib/client/cache-warm';
-  import { registerControllerReload } from '$lib/client/sw-update';
+  import { version } from '$app/env';
+  import Icon from '#lib/client/Icon.svelte';
+  import { clientLogger, installClientLogger } from '#lib/client/logger.ts';
+  import { loadServerInfo, saveServerInfo } from '#lib/client/server-info.ts';
+  import { registerSyncTriggers } from '#lib/client/sync-trigger.ts';
+  import { warmVehiclesCache } from '#lib/client/cache-warm.ts';
+  import { registerControllerReload } from '#lib/client/sw-update.ts';
 
   let { children } = $props();
 
@@ -126,9 +126,9 @@
         stroke-width="2"
         stroke-linecap="round"
       >
-        <line x1="4" y1="6" x2="20" y2="6" />
-        <line x1="4" y1="12" x2="20" y2="12" />
-        <line x1="4" y1="18" x2="20" y2="18" />
+        <line x1="4" y1="6" x2="20" y2="6"></line>
+        <line x1="4" y1="12" x2="20" y2="12"></line>
+        <line x1="4" y1="18" x2="20" y2="18"></line>
       </svg>
     </button>
   </header>
@@ -170,8 +170,8 @@
         stroke-width="2"
         stroke-linecap="round"
       >
-        <line x1="6" y1="6" x2="18" y2="18" />
-        <line x1="6" y1="18" x2="18" y2="6" />
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+        <line x1="6" y1="18" x2="18" y2="6"></line>
       </svg>
     </button>
   </div>

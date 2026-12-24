@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { withPathLock } from './atomicFile';
-import type { OcrMode, OcrResult } from '$lib/shared/types';
+import type { OcrMode, OcrResult } from '#lib/shared/types.ts';
 import type { OcrSlotName } from './env';
 import type { Logger } from './logger';
 

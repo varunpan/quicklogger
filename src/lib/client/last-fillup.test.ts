@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { resolveOfflineLastFillup, lastFuelupCacheKey } from './last-fillup';
 import { Queue } from './idb';
-import type { FuelSubmissionInput } from '$lib/shared/types';
+import type { FuelSubmissionInput } from '#lib/shared/types.ts';
 
 function baseInput(overrides: Partial<FuelSubmissionInput> = {}): FuelSubmissionInput {
   return {

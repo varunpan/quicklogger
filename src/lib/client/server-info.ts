@@ -1,4 +1,4 @@
-import type { ServerInfo } from '$lib/shared/types';
+import type { ServerInfo } from '#lib/shared/types.ts';
 
 // Separate localStorage key from `quicklogger.prefs` on purpose: prefs holds
 // user-chosen settings (written by the Settings UI); this holds upstream-derived

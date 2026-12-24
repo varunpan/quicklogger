@@ -1,6 +1,7 @@
+import type { Handle } from '@sveltejs/kit/hooks';
+import type { RequestEvent } from '@sveltejs/kit';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { Handle, RequestEvent } from '@sveltejs/kit';
-import { _resetLoggerForTests } from '$lib/server/logger';
+import { _resetLoggerForTests } from '#lib/server/logger.ts';
 import { handle, _newRequestId, _originBlocked } from './hooks.server';
 
 // The hook logs through the global getLogger(), which writes JSON lines to

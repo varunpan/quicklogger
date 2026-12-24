@@ -1,7 +1,7 @@
 <script lang="ts">
-  import VehicleImage from '$lib/client/VehicleImage.svelte';
-  import { vehicleLabel } from '$lib/client/format';
-  import type { Vehicle } from '$lib/server/lubelogger';
+  import VehicleImage from '#lib/client/VehicleImage.svelte';
+  import { vehicleLabel } from '#lib/client/format.ts';
+  import type { Vehicle } from '#lib/server/lubelogger.ts';
 
   // The tappable "current vehicle" card that opens the picker. Renders as an
   // <a> when `href` is given (history / maintenance / stats) or as a <button>

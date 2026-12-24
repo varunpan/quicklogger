@@ -14,7 +14,7 @@ import {
   ApiError,
   OcrError
 } from './api';
-import type { FuelSubmissionInput } from '$lib/shared/types';
+import type { FuelSubmissionInput } from '#lib/shared/types.ts';
 
 const input: FuelSubmissionInput = {
   vehicleId: 1,

@@ -1,18 +1,18 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { loadEnv } from '$lib/server/env';
-import { lubeloggerFromEnv } from '$lib/server/lubeloggerProxy';
+import { loadEnv } from '#lib/server/env.ts';
+import { lubeloggerFromEnv } from '#lib/server/lubeloggerProxy.ts';
 import {
   LubeLoggerError,
   type LubeLoggerClient,
   type Equipment,
   type OdometerRecord
-} from '$lib/server/lubelogger';
-import { uploadPhotos } from '$lib/server/photo-upload';
-import { contentLengthExceeds } from '$lib/server/contentLength';
-import { IdempotencyWindow, jsonResponse, type SubmitResult } from '$lib/server/idempotency';
-import type { Logger } from '$lib/server/logger';
-import type { OdometerSubmissionInput } from '$lib/shared/types';
+} from '#lib/server/lubelogger.ts';
+import { uploadPhotos } from '#lib/server/photo-upload.ts';
+import { contentLengthExceeds } from '#lib/server/contentLength.ts';
+import { IdempotencyWindow, jsonResponse, type SubmitResult } from '#lib/server/idempotency.ts';
+import type { Logger } from '#lib/server/logger.ts';
+import type { OdometerSubmissionInput } from '#lib/shared/types.ts';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 

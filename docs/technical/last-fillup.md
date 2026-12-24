@@ -32,7 +32,7 @@ interface LastFillupRecord {
 instance volume unit — LubeLogger stores them that way and quicklogger's
 converter (`docs/technical/instance-units.md`) writes them that way. Queue
 entries are entered-unit and get converted at read-time in
-`readQueueCandidates` via `effectiveVolumeUnit()` (`$lib/client/format.ts`),
+`readQueueCandidates` via `effectiveVolumeUnit()` (`#lib/client/format.ts`),
 so both sources compare 1:1 regardless of which unit the user typed in.
 `effectiveVolumeUnit()` falls back to `'gal'` on a cold `quicklogger-server-info`
 cache (SSR, first load, pre-v0.3.2 cache) — worst case a queue row briefly

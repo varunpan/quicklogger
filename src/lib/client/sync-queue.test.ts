@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Queue, OdometerQueue } from './idb';
 import { syncQueue } from './sync-queue';
-import type { FuelSubmissionInput } from '$lib/shared/types';
+import type { FuelSubmissionInput } from '#lib/shared/types.ts';
 
 const baseInput: FuelSubmissionInput = {
   vehicleId: 1,

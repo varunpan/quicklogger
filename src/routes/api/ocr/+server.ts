@@ -1,14 +1,14 @@
 import { json } from '@sveltejs/kit';
-import { contentLengthExceeds } from '$lib/server/contentLength';
+import { contentLengthExceeds } from '#lib/server/contentLength.ts';
 import type { RequestHandler } from './$types';
-import { loadEnv, type Env, type OcrSlotName } from '$lib/server/env';
-import { selectProvider, runOcrPipeline, modelForSlot } from '$lib/server/ocr';
-import { ChainOcrProvider } from '$lib/server/ocrProviders';
-import { OcrRateLimiter } from '$lib/server/ocrRateLimit';
-import { OcrBudget, JsonFileBudgetStore } from '$lib/server/ocrBudget';
-import { OcrAudit, hashIp, hashImage, resolveAuditHmacKey } from '$lib/server/ocrAudit';
-import { getLogger } from '$lib/server/logger';
-import type { OcrMode, OcrStatus } from '$lib/shared/types';
+import { loadEnv, type Env, type OcrSlotName } from '#lib/server/env.ts';
+import { selectProvider, runOcrPipeline, modelForSlot } from '#lib/server/ocr.ts';
+import { ChainOcrProvider } from '#lib/server/ocrProviders.ts';
+import { OcrRateLimiter } from '#lib/server/ocrRateLimit.ts';
+import { OcrBudget, JsonFileBudgetStore } from '#lib/server/ocrBudget.ts';
+import { OcrAudit, hashIp, hashImage, resolveAuditHmacKey } from '#lib/server/ocrAudit.ts';
+import { getLogger } from '#lib/server/logger.ts';
+import type { OcrMode, OcrStatus } from '#lib/shared/types.ts';
 
 const AUDIT_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB JSONL rotation
 

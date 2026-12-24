@@ -1,4 +1,4 @@
-import type { VolumeUnit } from '$lib/shared/types';
+import type { VolumeUnit } from '#lib/shared/types.ts';
 
 export interface Prefs {
   lastVehicleId: number | null;

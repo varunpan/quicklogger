@@ -1,14 +1,14 @@
 import type { PageLoad } from './$types';
-import { browser } from '$app/environment';
-import { listVehicles, lastFuelup } from '$lib/client/api';
-import { loadOcrAvailability } from '$lib/client/ocr-availability';
+import { browser } from '$app/env';
+import { listVehicles, lastFuelup } from '#lib/client/api.ts';
+import { loadOcrAvailability } from '#lib/client/ocr-availability.ts';
 import {
   resolveOfflineLastFillup,
   lastFuelupCacheKey,
   type LastFillupRecord,
   type LastFillupSource
-} from '$lib/client/last-fillup';
-import { resolveSelectedVehicle } from '$lib/client/vehicle-resolve';
+} from '#lib/client/last-fillup.ts';
+import { resolveSelectedVehicle } from '#lib/client/vehicle-resolve.ts';
 
 export const load: PageLoad = async ({ fetch, url }) => {
   const vehicles = await listVehicles(fetch).catch(() => []);

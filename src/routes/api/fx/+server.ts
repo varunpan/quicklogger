@@ -1,13 +1,13 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { loadEnv } from '$lib/server/env';
+import { loadEnv } from '#lib/server/env.ts';
 import {
   CurrencyService,
   JsonFileStore,
   realFetcher,
   FxUnavailableError
-} from '$lib/server/currency';
-import { getLogger } from '$lib/server/logger';
+} from '#lib/server/currency.ts';
+import { getLogger } from '#lib/server/logger.ts';
 
 let svc: CurrencyService | null = null;
 

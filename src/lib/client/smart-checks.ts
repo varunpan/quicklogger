@@ -1,5 +1,5 @@
 import type { Prefs } from './prefs';
-import type { DistanceUnit } from '$lib/shared/units';
+import type { DistanceUnit } from '#lib/shared/units.ts';
 
 // Threshold for the "too high" odometer jump in check E (and asserted by the
 // unit tests). The main form no longer imports it directly (#20b) — check E

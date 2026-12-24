@@ -785,7 +785,7 @@ one generation are discarded, not shipped elsewhere; that's acceptable for a
 homelab single-user tool, and remains the extension point if retention is
 ever justified.
 
-**No `OcrError` type in `$lib/shared/types`.** The client `postOcr` throws
+**No `OcrError` type in `#lib/shared/types.ts`.** The client `postOcr` throws
 an `OcrError` class defined only on the client side (it carries DOM-only
 data like `retryAfter` from a header; it extends the client `ApiError`,
 which carries `.status`). Keeps `shared/types.ts` free of client-only

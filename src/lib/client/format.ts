@@ -1,5 +1,5 @@
-import { loadServerInfo } from '$lib/client/server-info';
-import type { VolumeUnit, DistanceUnit } from '$lib/shared/units';
+import { loadServerInfo } from '#lib/client/server-info.ts';
+import type { VolumeUnit, DistanceUnit } from '#lib/shared/units.ts';
 
 // --- Locale / currency resolution ---
 //

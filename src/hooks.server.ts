@@ -1,8 +1,8 @@
-import type { Handle } from '@sveltejs/kit';
-import { building } from '$app/environment';
-import { loadEnv } from '$lib/server/env';
-import { bootLogger, getLogger } from '$lib/server/logger';
-import { selectProvider } from '$lib/server/ocr';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { building } from '$app/env';
+import { loadEnv } from '#lib/server/env.ts';
+import { bootLogger, getLogger } from '#lib/server/logger.ts';
+import { selectProvider } from '#lib/server/ocr.ts';
 
 const SILENCED_PATHS = new Set(['/healthz', '/service-worker.js', '/favicon.ico']);
 function isSilencedPath(pathname: string): boolean {

@@ -1,23 +1,23 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { browser } from '$app/environment';
+  import { browser } from '$app/env';
   import { goto } from '$app/navigation';
-  import { submitOdometer, submitOdometerWithPhoto, postOcr, ApiError } from '$lib/client/api';
-  import { OdometerQueue, Queue } from '$lib/client/idb';
-  import { requestSync } from '$lib/client/sync-trigger';
-  import { genUuid } from '$lib/client/uuid';
-  import { savePrefs } from '$lib/client/prefs';
-  import Icon from '$lib/client/Icon.svelte';
-  import type { OdometerSubmissionInput, OcrOdometerResult } from '$lib/shared/types';
-  import { formatOdometer, effectiveDistanceUnit } from '$lib/client/format';
-  import { localIsoDate } from '$lib/client/smart-checks';
-  import VehicleCard from '$lib/client/VehicleCard.svelte';
-  import OcrPreview from '$lib/client/OcrPreview.svelte';
-  import { ocrErrorToast } from '$lib/client/ocr-toast';
-  import { queuedText, loggedToast } from '$lib/client/odometer-photo';
-  import { resizeForOcr, type Rotation, type NormalizedRect } from '$lib/client/image';
-  import { bufferPickedPhoto, type BufferedPhoto } from '$lib/client/photo-buffer';
-  import { readPhotoDate, interpretPhotoDate, formatLocalDate } from '$lib/client/exif';
+  import { submitOdometer, submitOdometerWithPhoto, postOcr, ApiError } from '#lib/client/api.ts';
+  import { OdometerQueue, Queue } from '#lib/client/idb.ts';
+  import { requestSync } from '#lib/client/sync-trigger.ts';
+  import { genUuid } from '#lib/client/uuid.ts';
+  import { savePrefs } from '#lib/client/prefs.ts';
+  import Icon from '#lib/client/Icon.svelte';
+  import type { OdometerSubmissionInput, OcrOdometerResult } from '#lib/shared/types.ts';
+  import { formatOdometer, effectiveDistanceUnit } from '#lib/client/format.ts';
+  import { localIsoDate } from '#lib/client/smart-checks.ts';
+  import VehicleCard from '#lib/client/VehicleCard.svelte';
+  import OcrPreview from '#lib/client/OcrPreview.svelte';
+  import { ocrErrorToast } from '#lib/client/ocr-toast.ts';
+  import { queuedText, loggedToast } from '#lib/client/odometer-photo.ts';
+  import { resizeForOcr, type Rotation, type NormalizedRect } from '#lib/client/image.ts';
+  import { bufferPickedPhoto, type BufferedPhoto } from '#lib/client/photo-buffer.ts';
+  import { readPhotoDate, interpretPhotoDate, formatLocalDate } from '#lib/client/exif.ts';
 
   let { data } = $props();
 
@@ -118,6 +118,7 @@
       odometer >= 0 &&
       isoDate !== ''
   );
+
   const canSubmit = $derived(
     !submitting &&
       equipping === null &&
@@ -129,7 +130,6 @@
       odometer >= 0 &&
       isoDate !== ''
   );
-
   const canChangeEquipment = $derived(!submitting && equipping === null);
   // Disabled Equip / Unequip render grey (like a disabled Log odometer), not
   // faded blue, so it's obvious they need a reading first.
@@ -780,7 +780,7 @@
             stroke="white"
             stroke-width="3"
             stroke-linecap="round"
-            stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg
+            stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg
           >
         </span>
       {:else}

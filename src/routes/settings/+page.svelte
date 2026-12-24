@@ -1,10 +1,10 @@
 <script lang="ts">
-  import Icon from '$lib/client/Icon.svelte';
-  import { loadPrefs, savePrefs, DEFAULT_PREFS } from '$lib/client/prefs';
-  import { loadServerInfo } from '$lib/client/server-info';
-  import { effectiveDistanceUnit } from '$lib/client/format';
-  import type { ServerInfo, VolumeUnit } from '$lib/shared/types';
-  import { SUPPORTED_CURRENCIES } from '$lib/shared/currencies';
+  import Icon from '#lib/client/Icon.svelte';
+  import { loadPrefs, savePrefs, DEFAULT_PREFS } from '#lib/client/prefs.ts';
+  import { loadServerInfo } from '#lib/client/server-info.ts';
+  import { effectiveDistanceUnit } from '#lib/client/format.ts';
+  import type { ServerInfo, VolumeUnit } from '#lib/shared/types.ts';
+  import { SUPPORTED_CURRENCIES } from '#lib/shared/currencies.ts';
 
   let prefs = $state(loadPrefs());
 

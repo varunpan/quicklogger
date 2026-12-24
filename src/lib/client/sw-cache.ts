@@ -7,6 +7,18 @@
  */
 
 /**
+ * Kit 3's `$app/manifest` paths are base-relative (`offline`, `_app/…`), so
+ * turn them into root-absolute precache URLs. The app is root-served (no
+ * `paths.base`), same assumption as `paths.relative: false`. Leading slashes
+ * are stripped first so a `//x` can never become a protocol-relative URL.
+ * Not `resolve()` from `$app/paths`: its type is built from route IDs and
+ * rejects arbitrary asset paths.
+ */
+export function toRootPaths(entries: ReadonlyArray<{ path: string }>): string[] {
+  return entries.map((e) => '/' + e.path.replace(/^\/+/, ''));
+}
+
+/**
  * Install-time shell precache. Failure must propagate: `install`'s contract
  * is that a rejected `waitUntil` aborts the new worker, so the previous one
  * (with its intact versioned cache) keeps serving. Swallowing the error would
@@ -55,7 +67,7 @@ export async function navigationFallback(
  * in the same slot.
  *
  * Shared by the `/api/vehicles` and `/api/server-info` fetch branches in
- * `service-worker.ts` — each opens its own `Cache` handle (both currently
+ * `service-worker/index.ts` — each opens its own `Cache` handle (both currently
  * point at the same fixed `API_CACHE`) and passes it in, so this stays a
  * pure policy with no endpoint-specific knowledge.
  */

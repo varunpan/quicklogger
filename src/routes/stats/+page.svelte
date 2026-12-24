@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { formatOdometer, formatCost, effectiveDistanceUnit } from '$lib/client/format';
-  import VehicleCard from '$lib/client/VehicleCard.svelte';
-  import VehicleIdentifiersCard from '$lib/client/VehicleIdentifiersCard.svelte';
+  import { formatOdometer, formatCost, effectiveDistanceUnit } from '#lib/client/format.ts';
+  import VehicleCard from '#lib/client/VehicleCard.svelte';
+  import VehicleIdentifiersCard from '#lib/client/VehicleIdentifiersCard.svelte';
   import {
     totalCostOfOwnership,
     totalRecordCount,
     costRows,
     reminderSummary,
     purchasePrice
-  } from '$lib/client/stats';
+  } from '#lib/client/stats.ts';
 
   let { data } = $props();
 
