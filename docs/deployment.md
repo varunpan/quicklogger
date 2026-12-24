@@ -258,8 +258,9 @@ so no pin came back. Moderate findings sit below the CI gate, so they surface
 through Dependabot alerts and the manual dependency sweeps, not a red build. The four moderate `svelte` SSR-XSS advisories are
 cleared by upgrading to `5.56.3` (#37); see that fix's note in the CHANGELOG for
 why the bump needed a CropOverlay rework first. The **`cookie`** advisory (low)
-has since been cleared by a targeted npm `override` pinning `cookie` to `^0.7.0`
-under `@sveltejs/kit` — `npm audit` no longer reports it. The `brace-expansion`
+was cleared for a while by an npm `override` pinning `cookie` to `^0.7.0` under
+`@sveltejs/kit`; that override was dropped in v0.4.0 because kit 3 depends on
+`cookie ^2.0.1` itself. The `brace-expansion`
 DoS advisory, previously deferred here while it sat below the high gate, was
 escalated to **high** and fixed upstream in `5.0.8`; it was cleared for v0.3.2
 alongside a `postcss` path-traversal high and a moderate `@sveltejs/kit`
@@ -295,13 +296,11 @@ v0.4.0's in-range sweep cleared a critical `cross-spawn` advisory (Windows-only
 command injection), the `minimatch` DoS advisories under ESLint and
 typescript-eslint, and an `@sveltejs/adapter-node` proxying crash (`5.5.8`).
 
-`npm audit` currently reports **1 high and 1 low**, both in `@sveltejs/kit`
-2.x. The high ([GHSA-3r8g-jcqq-3p5j](https://github.com/advisories/GHSA-3r8g-jcqq-3p5j))
-is a DoS in remote-function `form` parsing, and its companions cover
-`query.batch` collisions, `use:enhance` redirects and a prerender cache-control
-XSS. quicklogger uses none of those features, but there is no 2.x backport:
-the fix is SvelteKit 3 (with `adapter-node` 6). Until that migration lands,
-the CI audit gate fails. Dependabot will open PRs as further upstream fixes
+The last kit 2.x advisories (a high DoS in remote-function `form` parsing,
+[GHSA-3r8g-jcqq-3p5j](https://github.com/advisories/GHSA-3r8g-jcqq-3p5j), plus
+a low and a few companions) had no 2.x backport, so v0.4.0 moved to SvelteKit
+3.5.3 and `adapter-node` 6.0.7. The full-tree `npm audit` is clean now and the
+CI audit gate passes. Dependabot will open PRs as further upstream fixes
 land.
 
 **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for three

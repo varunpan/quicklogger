@@ -16,7 +16,7 @@ import type { OdometerSubmissionInput } from '#lib/shared/types.ts';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-// A real submission is a few hundred bytes; see $lib/server/contentLength.ts
+// A real submission is a few hundred bytes; see #lib/server/contentLength.ts
 // for why every POST route pre-checks the advertised length. Also the cap on
 // a multipart submit's `payload` part.
 const MAX_BODY_BYTES = 16 * 1024;
@@ -231,7 +231,7 @@ async function submitToLubeLogger(
     // The photo (Log Odometer's OCR chip) uploads only now, past the dedupe
     // and the 404 above, so a refused or deduped submit leaves no orphan
     // document in LubeLogger. Never fatal, as on /api/fuelup — see
-    // $lib/server/photo-upload.ts. Unit suffix as on fuel: odometer-12345km.jpg
+    // #lib/server/photo-upload.ts. Unit suffix as on fuel: odometer-12345km.jpg
     // on a km instance.
     const unit = env.lubeloggerDistanceUnit === 'km' ? 'km' : 'mi';
     const { files, photoWarning } = await uploadPhotos(

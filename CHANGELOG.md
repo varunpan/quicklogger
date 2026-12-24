@@ -62,7 +62,7 @@ All notable changes to this project are documented here. Format roughly follows 
 
 ### Changed
 
-- SvelteKit 3 (3.5.3) and adapter-node 6. No user-visible change.
+- SvelteKit 3 (3.5.3) and adapter-node 6. No user-visible change. The `@sveltejs/kit` `cookie` override (added in 0.3.4) is dropped because kit 3 ships cookie v2.
 - `/api/fuelup`'s duplicate guard and the Content-Length pre-check used by
   `/api/fuelup` and `/api/ocr` moved to shared modules
   (`#lib/server/idempotency.ts`, `#lib/server/contentLength.ts`) so

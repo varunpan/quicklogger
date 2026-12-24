@@ -7,13 +7,15 @@ import {
   navigationFallback,
   precacheShell,
   networkFirst,
-  toRootPaths
+  toRootPaths,
+  dropHiddenFiles
 } from '#lib/client/sw-cache.ts';
 
 const CACHE = `quicklogger-shell-${version}`;
 const IMG_CACHE = 'quicklogger-vehicle-images-v1';
 const API_CACHE = 'quicklogger-api-cache-v1'; // fixed name → survives deploys
-const SHELL = toRootPaths([...immutable, ...assets, ...prerendered]); // precache the /offline shell
+// Precache the /offline shell. Hidden files (a stray static/.DS_Store) are dropped: they 404 and would fail the install.
+const SHELL = toRootPaths(dropHiddenFiles([...immutable, ...assets, ...prerendered]));
 
 self.addEventListener('install', (event) => {
   // precacheShell logs then RETHROWS on failure — a failed precache must

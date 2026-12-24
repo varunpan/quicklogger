@@ -36,7 +36,7 @@ where `version` comes from `$app/env` (the same module the page reads it
 from). A new build cuts a new version, which is how the
 activate handler knows what to prune.
 
-On install, every entry in `toRootPaths([...immutable, ...assets, ...prerendered])` (from `$app/manifest`) is added to the cache:
+On install, every entry in `toRootPaths(dropHiddenFiles([...immutable, ...assets, ...prerendered]))` (from `$app/manifest`) is added to the cache. `dropHiddenFiles` removes any path with a dot-prefixed segment: kit 3 lists dotfiles from `static/` (a stray `.DS_Store`), the server never serves them, and one 404 would reject `cache.addAll` and block the install:
 
 - `immutable` — emitted JavaScript and CSS bundles for the app.
 - `assets` — anything in `static/` (manifest, icons, etc.).
@@ -156,7 +156,7 @@ self.addEventListener('activate', (event) => {
      `MessageChannel` (`SW_VERSION_REQUEST` — answered by the message handler
      below) and only proceeds when it differs from the page's own build
      version (`version` from `$app/env`; both sides read
-     `config.kit.version.name`). A same-version claim is ignored — the page
+     `version.name` from the `sveltekit()` options; default is the build timestamp). A same-version claim is ignored — the page
      already matches the worker's shell.
   2. Caps at **one reload per page build per tab session** via a
      `sessionStorage` marker (`quicklogger:reloaded-for`). Unlike module

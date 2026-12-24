@@ -19,6 +19,17 @@ export function toRootPaths(entries: ReadonlyArray<{ path: string }>): string[] 
 }
 
 /**
+ * Kit 3's `$app/manifest` `assets` lists every file under `static/`, dotfiles
+ * included (kit 2's default filter dropped `.DS_Store`). adapter-node never
+ * serves hidden files, so one stray `.DS_Store` would 404, `cache.addAll`
+ * would reject, and the new worker would never install. Drop any entry with a
+ * dot-prefixed path segment.
+ */
+export function dropHiddenFiles<T extends { path: string }>(entries: readonly T[]): T[] {
+  return entries.filter((e) => !e.path.split('/').some((seg) => seg.startsWith('.')));
+}
+
+/**
  * Install-time shell precache. Failure must propagate: `install`'s contract
  * is that a rejected `waitUntil` aborts the new worker, so the previous one
  * (with its intact versioned cache) keeps serving. Swallowing the error would
