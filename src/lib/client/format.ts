@@ -31,7 +31,7 @@ export function effectiveDistanceUnit(): DistanceUnit {
 
 // `2019 Honda Civic Si` — shared display label for a vehicle row/card.
 // Structural type (not the Vehicle interface) so format.ts stays free of
-// $lib/server imports.
+// #lib/server imports.
 export function vehicleLabel(
   v: { year?: number; make?: string; model?: string } | null | undefined
 ): string {

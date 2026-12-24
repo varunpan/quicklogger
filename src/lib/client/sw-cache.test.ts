@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { navigationFallback, precacheShell, networkFirst, toRootPaths } from './sw-cache';
+import {
+  navigationFallback,
+  precacheShell,
+  networkFirst,
+  toRootPaths,
+  dropHiddenFiles
+} from './sw-cache';
 
 // Minimal Cache double: a Map keyed on the request URL (or a raw string key).
 function fakeCache() {
@@ -235,5 +241,25 @@ describe('toRootPaths', () => {
   });
   it('never emits a protocol-relative //path', () => {
     expect(toRootPaths([{ path: '/offline' }, { path: '//x' }])).toEqual(['/offline', '/x']);
+  });
+});
+
+describe('dropHiddenFiles', () => {
+  it('drops entries with any dot-prefixed path segment', () => {
+    expect(
+      dropHiddenFiles([
+        { path: 'favicon.png' },
+        { path: '.DS_Store' },
+        { path: 'icons/.DS_Store' },
+        { path: '_app/immutable/x.js' },
+        { path: '.well-known/thing' }
+      ])
+    ).toEqual([{ path: 'favicon.png' }, { path: '_app/immutable/x.js' }]);
+  });
+  it('keeps paths that only have a dot inside a segment', () => {
+    expect(dropHiddenFiles([{ path: 'manifest.webmanifest' }, { path: 'a/b.c/d.js' }])).toEqual([
+      { path: 'manifest.webmanifest' },
+      { path: 'a/b.c/d.js' }
+    ]);
   });
 });

@@ -19,7 +19,7 @@ import type { FuelSubmissionInput } from '#lib/shared/types.ts';
 
 let cur: CurrencyService | null = null;
 
-// 60-second clientSubmissionId duplicate guard — see $lib/server/idempotency.ts.
+// 60-second clientSubmissionId duplicate guard — see #lib/server/idempotency.ts.
 const idempotency = new IdempotencyWindow(60_000);
 
 // Form slack for the early Content-Length guard: multipart boundaries, part
@@ -303,7 +303,7 @@ async function submitToLubeLogger(
       tags: input.tags
     };
 
-    // Upload step (record-first): $lib/server/photo-upload.ts gates and
+    // Upload step (record-first): #lib/server/photo-upload.ts gates and
     // uploads each photo; one that fails is skipped and sets photoWarning — it
     // never fails the fuelup.
     // Filename suffix follows the instance distance unit ("odometer-12345km.jpg"
@@ -374,7 +374,7 @@ async function submitToLubeLogger(
 }
 
 // Test-only re-export (underscore-prefixed so SvelteKit's endpoint export
-// validation permits it); the helper lives in $lib/server/contentLength.ts.
+// validation permits it); the helper lives in #lib/server/contentLength.ts.
 export const _contentLengthExceeds = contentLengthExceeds;
 
 export const POST: RequestHandler = async ({ request, locals }) => {
