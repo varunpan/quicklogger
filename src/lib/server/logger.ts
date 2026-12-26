@@ -1,6 +1,6 @@
 import type { Writable } from 'node:stream';
 import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { createRequire } from 'node:module';
 
 const requireFromHere = createRequire(import.meta.url);
@@ -77,11 +77,21 @@ function prettyFormat(rec: Record<string, unknown>): string {
 }
 
 export function createLogger(opts: LoggerOptions): Logger {
-  const sinks = {
+  const sinks: { stdout: Writable; file: Writable | undefined } = {
     stdout: opts.stdout ?? process.stdout,
     file: opts.fileStream
   };
   const thresholdNum = LEVEL_ORDER[opts.level];
+
+  // A failing file sink (say, rotation can't create its next file) would
+  // otherwise just go quiet: rotating-file-stream destroys itself on its first
+  // error and every later record is silently lost. Say so once on stdout, then
+  // stop writing to the file; stdout logging carries on.
+  opts.fileStream?.on('error', (err: Error) => {
+    if (!sinks.file) return;
+    sinks.file = undefined;
+    root.warn('log file disabled', { detail: `log file write failed: ${err.message}` });
+  });
 
   function emitRecord(rec: Record<string, unknown>) {
     const stdoutLine = opts.pretty ? prettyFormat(rec) : safeStringify(rec);
@@ -115,7 +125,8 @@ export function createLogger(opts: LoggerOptions): Logger {
     };
   }
 
-  return makeBase({});
+  const root = makeBase({});
+  return root;
 }
 
 export interface BootLoggerEnv {
@@ -191,11 +202,16 @@ export function _resetLoggerForTests() {
   _crashHandlersRegistered = false;
 }
 
-function defaultOpenFileSink(path: string, sizeMb: number, maxFiles: number): Writable {
+export function defaultOpenFileSink(path: string, sizeMb: number, maxFiles: number): Writable {
   // Lazy require via createRequire keeps rotating-file-stream out of bundles that don't need
   // it. Bare require() would crash here since this package is ESM ("type": "module").
   const rfs = requireFromHere('rotating-file-stream') as typeof import('rotating-file-stream');
-  return rfs.createStream(path, {
+  // rfs wants a bare file name plus a `path` directory. Handed the whole path as
+  // the name, it builds rotated names like `20261226-2142-1-/data/logs/x.log`,
+  // i.e. a directory tree under the working directory, which fails outright in
+  // the read-only container and stops file logging at the first rotation.
+  return rfs.createStream(basename(path), {
+    path: dirname(path),
     size: `${sizeMb}M`,
     maxFiles,
     initialRotation: false

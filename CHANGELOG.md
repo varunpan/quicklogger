@@ -39,6 +39,17 @@ All notable changes to this project are documented here. Format roughly follows 
 
 ### Fixed
 
+- **The optional log file (`LOG_FILE_PATH`) kept working only until its
+  first rotation.** quicklogger handed rotating-file-stream the whole path
+  as a file name, so a full log was "rotated" into a new folder named like
+  `20261226-2142-1-/data/logs/` under the app's working directory. In the
+  read-only container that fails, and nothing reached the file after the
+  first 5 MB. Rotated files now land next to the log
+  (`<YYYYMMDD-HHMM>-<n>-quicklogger.log`). If the file ever fails again,
+  stdout gets one `log file disabled` warning instead of the file going
+  quiet. (The bug dates back to v0.2.3; production doesn't set
+  `LOG_FILE_PATH`.)
+
 ### Tests
 
 ## [0.4.0] — 2026-12-26
