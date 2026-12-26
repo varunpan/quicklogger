@@ -1,6 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createLogger, bootLogger, getLogger, _resetLoggerForTests } from './logger';
+import {
+  createLogger,
+  bootLogger,
+  getLogger,
+  defaultOpenFileSink,
+  _resetLoggerForTests
+} from './logger';
 import { Writable } from 'node:stream';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 
 function captureStream(): { stream: Writable; lines: string[] } {
   const lines: string[] = [];
@@ -151,6 +160,26 @@ describe('createLogger', () => {
     expect(() => JSON.parse(lines[0])).toThrow();
   });
 
+  it('a file-sink error warns once on stdout, then stops writing to the file', async () => {
+    const { stream: stdout, lines } = captureStream();
+    let fileWrites = 0;
+    const file = new Writable({
+      write(_chunk, _enc, cb) {
+        fileWrites++;
+        cb(new Error("ENOENT: no such file or directory, mkdir '20261226-2142-1-'"));
+      }
+    });
+    const logger = createLogger({ level: 'info', pretty: false, stdout, fileStream: file });
+    logger.info('first');
+    await new Promise((r) => setImmediate(r)); // the stream emits 'error' on a later tick
+    logger.info('second');
+    const recs = lines.map(parse);
+    expect(recs.map((r) => r.msg)).toEqual(['first', 'log file disabled', 'second']);
+    expect(recs[1].level).toBe('warn');
+    expect(recs[1].detail).toContain('log file write failed: ENOENT');
+    expect(fileWrites).toBe(1);
+  });
+
   it('serializer never crashes on malformed input', () => {
     const { stream } = captureStream();
     const logger = createLogger({ level: 'info', pretty: false, stdout: stream });
@@ -207,5 +236,38 @@ describe('bootLogger', () => {
       { registerProcessHandlers: false }
     );
     expect(process.listenerCount('uncaughtException')).toBe(before);
+  });
+});
+
+describe('defaultOpenFileSink (real rotating-file-stream)', () => {
+  it("rotates into the log file's own directory, not the working directory", async () => {
+    const logDir = mkdtempSync(join(tmpdir(), 'ql-log-'));
+    // Run from an empty scratch cwd: the old bug created the rotated file as a
+    // directory tree under the cwd, and this keeps any such tree out of the repo.
+    const cwdDir = mkdtempSync(join(tmpdir(), 'ql-cwd-'));
+    const prevCwd = process.cwd();
+    process.chdir(cwdDir);
+    try {
+      const logPath = join(logDir, 'quicklogger.log');
+      const sink = defaultOpenFileSink(logPath, 1, 2);
+      const rotated = new Promise<string>((resolve, reject) => {
+        sink.once('rotated', resolve);
+        sink.once('error', reject);
+      });
+      const line = 'x'.repeat(1023) + '\n';
+      for (let i = 0; i < 1100; i++) sink.write(line); // ~1.1 MB, past the 1 MB limit
+      const rotatedName = await rotated;
+      await new Promise<void>((r) => sink.end(r));
+
+      expect(dirname(rotatedName)).toBe(logDir);
+      const files = readdirSync(logDir);
+      expect(files).toContain('quicklogger.log');
+      expect(files).toContain(basename(rotatedName));
+      expect(readdirSync(cwdDir)).toEqual([]);
+    } finally {
+      process.chdir(prevCwd);
+      rmSync(logDir, { recursive: true, force: true });
+      rmSync(cwdDir, { recursive: true, force: true });
+    }
   });
 });

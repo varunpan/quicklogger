@@ -436,6 +436,8 @@ quicklogger emits a JSON record to stdout for every request and every notable ev
 | `LOG_FILE_MAX_FILES`   | `5`     | Historical files kept on disk. Valid range 1–20; out-of-range or non-numeric values warn at boot and fall back to `5`. Oldest deleted on rotation. |
 | `LOG_PRETTY`           | auto    | `1` = colorized human-readable stdout; `0` = JSON. Auto-detected from `NODE_ENV` when unset.                                                       |
 
+When the log file hits its size limit, it's renamed to `<YYYYMMDD-HHMM>-<n>-quicklogger.log` in the same folder and a fresh `quicklogger.log` starts. A small `quicklogger.log.txt` alongside tracks which rotated files to keep. If the file can't be written at all (a full disk, a read-only folder), stdout gets one `log file disabled` warning and logging carries on there.
+
 The browser and service worker also forward thrown errors to the server, so phone-side failures land in the same log stream — no separate client log to chase down. The full level taxonomy and grep recipes live in [`docs/technical/logging.md`](../technical/logging.md).
 
 ## Cross-reference
