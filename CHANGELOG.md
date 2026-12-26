@@ -19,6 +19,8 @@ All notable changes to this project are documented here. Format roughly follows 
   end-to-end tests run directly on an Ubuntu 26.04 host again.
 - **jsdom 31** for the unit tests' browser environment (test-only, no code
   changes). It needs Node 22.22.2+ or 24.15+ to run the tests.
+- **jest-dom 8** for the unit tests' DOM matchers (test-only, no code
+  changes).
 
 ### Fixed
 
