@@ -27,6 +27,10 @@ All notable changes to this project are documented here. Format roughly follows 
   config now gives only the browser-like test environment Svelte's `browser`
   build condition. Before, it also reached Node, and MSW 3's interceptors
   refuse to load under it.
+- **rotating-file-stream 4** for the optional log file (`LOG_FILE_PATH`).
+  No code changes: v4's breaking changes are to custom file-name functions,
+  which quicklogger doesn't use, and a Node 22 minimum (the image runs
+  Node 24).
 
 ### Fixed
 
