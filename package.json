@@ -40,7 +40,7 @@
     "fake-indexeddb": "^6.2.9",
     "idb": "^8.0.4",
     "jsdom": "^31.3.0",
-    "msw": "^2.15.0",
+    "msw": "^3.0.12",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.1.1",
     "svelte": "^5.61.1",

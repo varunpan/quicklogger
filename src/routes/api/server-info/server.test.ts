@@ -8,7 +8,7 @@ import type { LubeLoggerInfo, LubeLoggerVersion } from '#lib/server/lubelogger.t
 import { LubeLoggerError } from '#lib/server/lubelogger.ts';
 
 const upstream = setupServer();
-beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => upstream.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => upstream.resetHandlers());
 afterAll(() => upstream.close());
 

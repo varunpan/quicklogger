@@ -13,7 +13,7 @@ import { GET, POST, _contentLengthExceeds, _resetForTests } from './+server';
 import { _resetChainMemoForTests } from '#lib/server/ocr.ts';
 
 const ollamaServer = setupServer();
-beforeAll(() => ollamaServer.listen({ onUnhandledRequest: 'bypass' }));
+beforeAll(() => ollamaServer.listen({ onUnhandledFrame: 'bypass' }));
 afterEach(() => {
   ollamaServer.resetHandlers();
   _resetForTests();

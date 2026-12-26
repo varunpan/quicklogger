@@ -5,7 +5,7 @@ import { http, HttpResponse, delay } from 'msw';
 import { POST, _resetForTests } from './+server';
 
 const upstream = setupServer();
-beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => upstream.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   upstream.resetHandlers();
   _resetForTests();

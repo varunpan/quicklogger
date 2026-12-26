@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { rm } from 'node:fs/promises';
 
 const upstream = setupServer();
-beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => upstream.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => upstream.resetHandlers());
 afterAll(() => upstream.close());
 
@@ -181,7 +181,7 @@ describe('POST /api/fuelup', () => {
 
   it('rejects an oversized Content-Length with 413 before parsing the body', async () => {
     // No upstream handlers registered: if the guard failed and the request
-    // were processed, msw's onUnhandledRequest: 'error' would fail the test.
+    // were processed, msw's onUnhandledFrame: 'error' would fail the test.
     // 50 MiB advertised >> 2 × 5 MiB image policy + 256 KiB form slack.
     const req = new Request('http://localhost/api/fuelup', {
       method: 'POST',

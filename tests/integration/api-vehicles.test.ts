@@ -5,7 +5,7 @@ import { GET, _resetCache } from '../../src/routes/api/vehicles/+server';
 import { GET as imageGET } from '../../src/routes/api/vehicle/image/+server';
 
 const upstream = setupServer();
-beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => upstream.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => upstream.resetHandlers());
 afterAll(() => upstream.close());
 
