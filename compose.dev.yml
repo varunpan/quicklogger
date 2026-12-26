@@ -45,6 +45,15 @@ services:
       OLLAMA_CLOUD_URL: ${OLLAMA_CLOUD_URL:-https://ollama.com}
       OLLAMA_CLOUD_MODEL: ${OLLAMA_CLOUD_MODEL:-gemma4:31b}
       OLLAMA_CLOUD_TIMEOUT_MS: ${OLLAMA_CLOUD_TIMEOUT_MS:-30000}
+      OPENROUTER_API_KEY: '${OPENROUTER_API_KEY:-}'
+      OPENROUTER_VISION_MODEL: ${OPENROUTER_VISION_MODEL:-google/gemini-2.5-flash-lite}
+      OPENROUTER_VISION_TIMEOUT_MS: ${OPENROUTER_VISION_TIMEOUT_MS:-30000}
+      # Any OpenAI-compatible vision endpoint (Groq, OpenAI, a LiteLLM proxy):
+      # the slot turns on only when URL, API key and model are all set.
+      OPENAI_COMPATIBLE_URL: ${OPENAI_COMPATIBLE_URL:-}
+      OPENAI_COMPATIBLE_API_KEY: '${OPENAI_COMPATIBLE_API_KEY:-}'
+      OPENAI_COMPATIBLE_MODEL: ${OPENAI_COMPATIBLE_MODEL:-}
+      OPENAI_COMPATIBLE_TIMEOUT_MS: ${OPENAI_COMPATIBLE_TIMEOUT_MS:-30000}
       OCR_BUDGET_PATH: /data/ocr-budget.json
       OCR_AUDIT_PATH: /data/ocr-audit.jsonl
       OCR_AUDIT_KEY_PATH: /data/ocr-audit-key.txt

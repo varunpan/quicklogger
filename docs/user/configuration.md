@@ -26,7 +26,7 @@ All env vars in one table, ordered by area. Photo OCR is feature-gated
 | `FX_CACHE_PATH`                | filesystem path          | no       | `/data/fx-cache.json`               | On-disk path the server reads/writes for the persistent FX cache. The directory is created if it doesn't exist.                                                                                                                |
 | `PORT`                         | int                      | no       | `3000`                              | HTTP listen port for the Node server.                                                                                                                                                                                          |
 | `ORIGIN`                       | URL                      | no       | —                                   | The public origin SvelteKit's CSRF check should accept on POSTs. Set this when you run behind a reverse proxy that terminates a different hostname than the one Node sees.                                                     |
-| `OLLAMA_VISION_URL`            | URL                      | no       | —                                   | URL of an ollama instance with a vision-capable model loaded. Setting this (or `OPENROUTER_API_KEY`) activates the Photo OCR feature.                                                                                          |
+| `OLLAMA_VISION_URL`            | URL                      | no       | —                                   | URL of an ollama instance with a vision-capable model loaded. Setting this (or any other provider slot) activates the Photo OCR feature.                                                                                       |
 | `OLLAMA_VISION_MODEL`          | string                   | no       | `qwen2.5vl:7b`                      | Ollama model tag for OCR. `qwen2.5vl:7b` (~6 GB) is the tested default.                                                                                                                                                        |
 | `OLLAMA_VISION_TIMEOUT_MS`     | int (ms)                 | no       | `60000`                             | Per-call timeout for the ollama provider. CPU inference takes 15–30 s.                                                                                                                                                         |
 | `OLLAMA_KEEP_ALIVE`            | duration                 | no       | `30m`                               | How long ollama holds the model in memory between calls.                                                                                                                                                                       |
@@ -44,7 +44,7 @@ All env vars in one table, ordered by area. Photo OCR is feature-gated
 | `OCR_PUMP_PRICE_PER_UNIT_MAX`  | number                   | no       | `20`                                | Range bound on detected price per unit.                                                                                                                                                                                        |
 | `OCR_ODOMETER_MAX_MI`          | int                      | no       | `1000000`                           | Absolute upper bound on odometer reading, in your instance's distance unit (name is historical — see below).                                                                                                                   |
 | `OCR_MAX_IMAGE_MB`             | int (1–50)               | no       | `5`                                 | Max accepted upload size, MiB. Sole size gate — oversized images get a clean 413. See note below.                                                                                                                              |
-| `OLLAMA_CLOUD_API_KEY`         | string                   | no       | —                                   | If set, enables the `ollama-cloud` provider slot (Ollama Cloud free-tier). Activates Photo OCR.                                                                                                                                |
+| `OLLAMA_CLOUD_API_KEY`         | string                   | no       | —                                   | If set, enables the `ollama-cloud` provider slot (Ollama Cloud; needs paid usage credits). Activates Photo OCR.                                                                                                                |
 | `OLLAMA_CLOUD_URL`             | URL                      | no       | `https://ollama.com`                | Base URL of the Ollama Cloud API (override only for compatible proxies).                                                                                                                                                       |
 | `OLLAMA_CLOUD_MODEL`           | string                   | no       | `gemma4:31b`                        | Cloud model tag. See [`photo-ocr.md`](photo-ocr.md#ollama-cloud-model-selection) for tested alternatives.                                                                                                                      |
 | `OLLAMA_CLOUD_TIMEOUT_MS`      | int (ms)                 | no       | `30000`                             | Per-call timeout for the `ollama-cloud` slot.                                                                                                                                                                                  |
@@ -331,11 +331,11 @@ an oversized image returns a clean `413`, never a truncated request.
 #### `OLLAMA_CLOUD_API_KEY`
 
 Ollama Cloud API key. Setting this enables the `ollama-cloud` chain
-slot. Sign up at [ollama.com](https://ollama.com) — the free tier
-includes a weekly GPU-time budget that covers daily fillups
-comfortably. Default chain order tacks `ollama-cloud` on after
-`openrouter` when unset; override with `OCR_PROVIDER_CHAIN` to make it
-the primary.
+slot. Sign up at [ollama.com](https://ollama.com). As of December 2026
+there's no free tier: an account without usage credits gets HTTP 402
+and the chain falls through to the next reader. Default chain order
+tacks `ollama-cloud` on after `openrouter` when unset; override with
+`OCR_PROVIDER_CHAIN` to move it.
 
 #### `OLLAMA_CLOUD_URL`
 
@@ -345,7 +345,7 @@ Override only if pointing at a compatible proxy.
 #### `OLLAMA_CLOUD_MODEL`
 
 Cloud model tag for OCR. Default `gemma4:31b` based on real
-pump-display probes (~1 s perfect read on free tier). See
+pump-display probes (~1 s perfect read). See
 [`photo-ocr.md`](photo-ocr.md#ollama-cloud-model-selection) for the
 full comparison table.
 
@@ -357,9 +357,14 @@ covers tail latency.
 
 #### `OPENAI_COMPATIBLE_URL`
 
-Chat-completions endpoint URL for the `openai-compatible` slot. All
-three of `OPENAI_COMPATIBLE_URL`, `OPENAI_COMPATIBLE_API_KEY`,
-`OPENAI_COMPATIBLE_MODEL` must be set to enable the slot. Examples:
+Chat-completions endpoint URL for the `openai-compatible` slot — the
+full URL ending in `/chat/completions`. All three of
+`OPENAI_COMPATIBLE_URL`, `OPENAI_COMPATIBLE_API_KEY`,
+`OPENAI_COMPATIBLE_MODEL` must be set to enable the slot. The endpoint
+must accept image input and strict JSON-schema output
+(`response_format: { type: "json_schema", strict: true }`); Groq works
+from v0.4.0 — see [Set up Groq](photo-ocr.md#option-d--groq-v040).
+Examples:
 
         OPENAI_COMPATIBLE_URL=https://api.groq.com/openai/v1/chat/completions
         OPENAI_COMPATIBLE_URL=https://api.openai.com/v1/chat/completions
@@ -372,7 +377,9 @@ Bearer token for the `openai-compatible` endpoint. Sent as
 #### `OPENAI_COMPATIBLE_MODEL`
 
 Vision-capable model id at the `openai-compatible` endpoint (e.g.
-`llama-3.2-90b-vision-preview` on Groq, `gpt-4o` on OpenAI direct).
+`qwen/qwen3.8-27b` on Groq at the time of writing, `gpt-4o` on OpenAI
+direct). Groq rotates its vision models; check its models page for
+what's current.
 
 #### `OPENAI_COMPATIBLE_TIMEOUT_MS`
 
@@ -387,18 +394,23 @@ fallback order. Valid identifiers: `ollama-local`, `ollama-cloud`,
 fail boot with `EnvError`. When unset, the chain is auto-derived from
 the configured slots in default order
 `[ollama-local, openrouter, ollama-cloud, openai-compatible]`
-(back-compat preserving — adding `OLLAMA_CLOUD_API_KEY` to an
-existing deploy tacks cloud on at the END unless you set
-`OCR_PROVIDER_CHAIN` explicitly).
+(back-compat preserving — adding a new provider key to an existing
+deploy tacks that reader on at the END unless you set
+`OCR_PROVIDER_CHAIN` explicitly). The first slot is tried first; the
+next only when it fails (timeout, HTTP error, unreadable reply). When
+a later slot answers, the server logs `ocr provider fellback` with the
+skipped slot's own error in `reason`.
 
 Slots explicitly named in `OCR_PROVIDER_CHAIN` whose required env
 vars are missing produce an `ocr chain slot skipped` WARN line and
 are dropped from the effective chain. The check runs each time the
 chain is built — at boot (so it shows up in the startup logs right
 away) and again on every `/api/ocr` request and status probe.
-Default-chain missing-config slots are silent-skipped. Example "fastest cloud first, local fallback":
+Default-chain missing-config slots are silent-skipped. Example "local first, cloud fallback":
 
-        OCR_PROVIDER_CHAIN=ollama-cloud,ollama-local,openrouter
+        OCR_PROVIDER_CHAIN=ollama-local,openrouter
+
+More examples in [Choose the reader order](photo-ocr.md#choose-the-reader-order).
 
 #### OCR persistence paths
 

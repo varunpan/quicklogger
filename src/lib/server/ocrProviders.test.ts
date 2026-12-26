@@ -535,6 +535,57 @@ describe('ChainOcrProvider', () => {
     expect(chain.lastFailedCostCents).toBe(0);
   });
 
+  it('records each failed slot with its code and message in lastFailures, in chain order', async () => {
+    const a: OcrProvider = {
+      name: 'openai-compatible',
+      estimateCostCents: () => 0.006,
+      extract: vi.fn(async () => {
+        throw new OcrProviderError('HTTP', 'openai-compatible 400: strict schema');
+      })
+    };
+    const b: OcrProvider = {
+      name: 'ollama-cloud',
+      estimateCostCents: () => 0,
+      extract: vi.fn(async () => {
+        throw new Error('boom');
+      })
+    };
+    const c: OcrProvider = {
+      name: 'openrouter',
+      estimateCostCents: () => 0.006,
+      extract: vi.fn(async () => ({ v: 1 }))
+    };
+    const chain = new ChainOcrProvider([a, b, c]);
+    await chain.extract(Buffer.from([0xff]), PROMPT, SCHEMA);
+    expect(chain.lastFailures).toEqual([
+      { slot: 'openai-compatible', code: 'HTTP', message: 'openai-compatible 400: strict schema' },
+      { slot: 'ollama-cloud', code: 'UNEXPECTED', message: 'boom' }
+    ]);
+  });
+
+  it('lastFailures is empty when the first slot answers, and resets on each extract()', async () => {
+    let fail = true;
+    const a: OcrProvider = {
+      name: 'openai-compatible',
+      estimateCostCents: () => 0.006,
+      extract: vi.fn(async () => {
+        if (fail) throw new OcrProviderError('HTTP', 'openai-compatible 429: rate limited');
+        return { v: 1 };
+      })
+    };
+    const b: OcrProvider = {
+      name: 'openrouter',
+      estimateCostCents: () => 0.006,
+      extract: vi.fn(async () => ({ v: 2 }))
+    };
+    const chain = new ChainOcrProvider([a, b]);
+    await chain.extract(Buffer.from([0xff]), PROMPT, SCHEMA);
+    expect(chain.lastFailures).toHaveLength(1);
+    fail = false;
+    await chain.extract(Buffer.from([0xff]), PROMPT, SCHEMA);
+    expect(chain.lastFailures).toEqual([]);
+  });
+
   it('chain.name reflects the active provider when one exists, else chain[0].name', async () => {
     const a: OcrProvider = {
       name: 'ollama-local',

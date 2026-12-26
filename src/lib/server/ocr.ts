@@ -424,6 +424,7 @@ export async function runOcrPipeline(input: PipelineInput): Promise<PipelineOutc
     ? ((input.provider as ChainOcrProvider).activeProvider ?? input.provider)
     : input.provider;
   const fellbackFrom = isChain ? (input.provider as ChainOcrProvider).lastFellbackFrom : null;
+  const failures = isChain ? (input.provider as ChainOcrProvider).lastFailures : [];
   const latencyMs = Date.now() - t0;
   // Success cost includes any failed-but-billed earlier chain attempts —
   // they were spent serving this call even though a later slot answered.
@@ -437,10 +438,14 @@ export async function runOcrPipeline(input: PipelineInput): Promise<PipelineOutc
     ocr_raw_preview: typeof raw === 'string' ? raw.slice(0, 200) : undefined
   });
   if (fellbackFrom) {
+    // `reason` carries each skipped slot's own error (status + start of the
+    // upstream body), so a slot that always fails — a 400 from a strict
+    // schema, a 401 from a bad key, a 429 — is diagnosable from the log.
     log.warn('ocr provider fellback', {
       from: fellbackFrom,
       to: active.name,
-      reason: 'previous slot failed'
+      reason: failures.map((f) => f.message).join(' | ') || 'previous slot failed',
+      failures: failures.map((f) => ({ slot: f.slot, code: f.code }))
     });
   }
   return {

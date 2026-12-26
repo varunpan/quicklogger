@@ -14,17 +14,17 @@ one OCR provider is configured.
 
 ## Setup
 
-You need at least one provider configured. quicklogger chains them in
-order; the first one that returns a clean reading wins, and on
-failure (timeout, HTTP error, quota exhaustion) the next slot in the
-chain is tried automatically.
+You need at least one provider ("reader") configured. quicklogger tries
+them in order; the first one that answers wins, and on failure
+(timeout, HTTP error, rate limit, no credits, a reply that isn't JSON)
+the next one is tried automatically.
 
-| Slot identifier     | Speed        | Privacy                | Cost (per call)               | Setup difficulty       |
-| ------------------- | ------------ | ---------------------- | ----------------------------- | ---------------------- |
-| `ollama-local`      | ~15–30 s CPU | fully local            | free                          | medium (run ollama)    |
-| `ollama-cloud`      | ~1 s         | request leaves the box | free (weekly GPU-time budget) | easy (one API key)     |
-| `openrouter`        | ~2–5 s       | request leaves the box | ~$0.00006                     | easy (one API key)     |
-| `openai-compatible` | varies       | varies                 | varies                        | medium (URL+key+model) |
+| Slot identifier     | Speed          | Privacy                | Cost (per call)                                       | Setup difficulty         |
+| ------------------- | -------------- | ---------------------- | ----------------------------------------------------- | ------------------------ |
+| `ollama-local`      | ~15–30 s CPU   | fully local            | free                                                  | medium (run ollama)      |
+| `openai-compatible` | ~1–2 s on Groq | request leaves the box | Groq: free tier, rate-limited; other endpoints vary   | easy (URL + key + model) |
+| `openrouter`        | ~1–5 s         | request leaves the box | ~$0.00006                                             | easy (one API key)       |
+| `ollama-cloud`      | ~1 s           | request leaves the box | paid usage credits (no free tier as of December 2026) | easy (one API key)       |
 
 ### Option A — local ollama (recommended for privacy)
 
@@ -42,7 +42,7 @@ OLLAMA_VISION_MODEL: qwen2.5vl:7b
 CPU-only inference takes ~15–30 s per photo. A small GPU brings it
 under 5 s.
 
-### Option B — Ollama Cloud (recommended for speed)
+### Option B — Ollama Cloud (paid)
 
 ```sh
 OLLAMA_CLOUD_API_KEY: sk-...   # from https://ollama.com
@@ -53,10 +53,10 @@ sensible values (`https://ollama.com`, `gemma4:31b`). See
 [Ollama Cloud model selection](#ollama-cloud-model-selection) below
 for tested alternatives.
 
-Cloud inference takes ~1 s on the default model. Free tier comes
-with a weekly GPU-time budget that easily covers a daily-driver
-fillup cadence; once exhausted you get HTTP 429 and the chain falls
-through to the next configured slot.
+Cloud inference takes ~1 s on the default model. As of December 2026
+Ollama Cloud has no free tier: an account without usage credits gets
+HTTP 402 ("add usage credits") and the chain falls through to the next
+configured reader.
 
 ### Option C — OpenRouter (Gemini Flash Lite)
 
@@ -70,44 +70,97 @@ through to the next configured slot.
    The default `OCR_DAILY_BUDGET_USD=1.00` gives you ~16,000 calls/day
    before the cap kicks in.
 
-### Option D — Any OpenAI-compatible vision endpoint
+### Option D — Groq (v0.4.0+)
 
-Routes through the same code path as OpenRouter, but lets you point
-at any chat-completions-compatible service: Groq, Cerebras, OpenAI
-direct, a LiteLLM proxy, etc. All three vars must be set:
+Groq speaks the OpenAI chat-completions protocol, so it uses the
+`openai-compatible` slot. It needs quicklogger v0.4.0 or later: earlier
+versions sent a reply format that Groq's strict mode rejects with
+HTTP 400 on every photo.
 
-```yaml
-OPENAI_COMPATIBLE_URL: https://api.groq.com/openai/v1/chat/completions
-OPENAI_COMPATIBLE_API_KEY: gsk_...
-OPENAI_COMPATIBLE_MODEL: llama-3.2-90b-vision-preview
-```
+1. **Get a key.** Create an account at
+   [console.groq.com](https://console.groq.com) and make an API key
+   under **API Keys**. Groq keys start with `gsk_`.
+2. **Pick a vision model.** At the time of writing (December 2026) the
+   vision model on Groq's free tier is `qwen/qwen3.8-27b`. Groq marks it
+   **Preview**, so it can change or be retired; check
+   [console.groq.com/docs/models](https://console.groq.com/docs/models)
+   for what's current. The model must accept images and support
+   structured (JSON schema) output.
+3. **Add it to your stack:**
+   ```yaml
+   OPENAI_COMPATIBLE_URL: https://api.groq.com/openai/v1/chat/completions
+   OPENAI_COMPATIBLE_API_KEY: gsk_...
+   OPENAI_COMPATIBLE_MODEL: qwen/qwen3.8-27b
+   # OPENAI_COMPATIBLE_TIMEOUT_MS: 30000   # optional; this is the default
+   ```
+   All three of URL, key and model must be set, or the slot stays off.
+4. **Put it in your reader order** with `OCR_PROVIDER_CHAIN` — see
+   [Choose the reader order](#choose-the-reader-order) below. If you
+   don't, `openai-compatible` sits last in the default order.
+5. **Check it.** Restart the container, snap a pump photo on Log Fuel,
+   and look for `"msg":"ocr success"` with
+   `"ocr_provider":"openai-compatible"` in the server log. If you see
+   `"ocr provider fellback"` instead, its `reason` says why Groq was
+   skipped (see [Troubleshooting](#troubleshooting)).
+
+**Limits worth knowing.** Groq's free tier is rate-limited per model.
+At the time of writing the limit for this model works out to roughly
+two photo reads a minute; a read past it gets HTTP 429 and falls
+through to your next reader, so keep one behind Groq. In testing it
+read pump displays and odometers in 0.5–2 s, but on a couple of tightly
+cropped pump shots it swapped dollars and gallons with numbers that
+still looked consistent — check the suggestion before tapping
+**Use**. The daily budget counts each call at the placeholder
+`0.006¢` even though Groq's free tier costs nothing.
+
+### Option E — any other OpenAI-compatible vision endpoint
+
+The same slot works with OpenAI direct, Cerebras, a LiteLLM proxy and
+similar: set `OPENAI_COMPATIBLE_URL` (the full `…/chat/completions`
+URL), `OPENAI_COMPATIBLE_API_KEY` and `OPENAI_COMPATIBLE_MODEL`. The
+endpoint has to accept image input and
+`response_format: { type: "json_schema", strict: true }`.
 
 Cost is reported to the daily budget as a placeholder `0.006¢` per
 call (same as OpenRouter). If you route to an expensive endpoint
 (e.g. OpenAI gpt-4o direct), tighten `OCR_DAILY_BUDGET_USD` to suit
-— per-slot cost overrides are out of scope as of v0.2.2.
+— per-slot cost overrides are out of scope.
 
-### Chaining providers
+There's one `openai-compatible` slot, so you can't chain two
+OpenAI-compatible services (say Groq and Cerebras) yet.
 
-If you configure more than one slot, set `OCR_PROVIDER_CHAIN` to
-control fallback order. Format is comma-separated slot identifiers:
+### Choose the reader order
+
+`OCR_PROVIDER_CHAIN` is a comma-separated list of slot names. The first
+one is tried first; the next one only if it fails. A reader counts as
+failed when it times out, answers with an HTTP error (including a 429
+rate limit or a 402 out-of-credits), or replies with something that
+isn't JSON at all. Once a reader answers with JSON, the chain stops
+there: if that answer has the wrong fields or fails the range and
+cross-field checks you get a "Couldn't read" toast rather than a second
+opinion, and a reading that passes is used as-is even if it turns out
+wrong — that's what the suggestion card and **Use** are for.
 
 ```yaml
-# Fastest free-tier first; local as backup; OpenRouter as last resort:
-OCR_PROVIDER_CHAIN: ollama-cloud,ollama-local,openrouter
-
-# Privacy first; cloud burst only when local is down:
-OCR_PROVIDER_CHAIN: ollama-local,ollama-cloud
-
-# Paid-fallback only:
+# Privacy first; a cloud reader only when local is down:
 OCR_PROVIDER_CHAIN: ollama-local,openrouter
+
+# Speed first; local as backup:
+OCR_PROVIDER_CHAIN: openai-compatible,ollama-local
+
+# Cloud only, no local model:
+OCR_PROVIDER_CHAIN: openrouter,openai-compatible
 ```
+
+Each reader's own timeout adds up: the app waits for the whole chain
+(the sum of the configured readers' timeouts) before giving up, so a
+slow local model last in the chain makes the worst case long.
 
 If you DON'T set `OCR_PROVIDER_CHAIN`, the chain auto-derives from
 your configured slots in the default order
 `[ollama-local, openrouter, ollama-cloud, openai-compatible]`. This
-preserves back-compat — adding `OLLAMA_CLOUD_API_KEY` to an existing
-deploy tacks cloud on at the END of the chain unless you override.
+preserves back-compat — adding a new key to an existing deploy tacks
+that reader on at the END of the chain unless you override.
 
 **Missing-slot warnings.** If `OCR_PROVIDER_CHAIN` lists a slot whose
 env vars aren't set, the server logs a WARN naming the missing var and
@@ -122,9 +175,10 @@ that aren't configured are silent-skipped.)
 
 Ollama Cloud serves many vision-capable models, but only a few are
 actually useful for fuel-pump OCR. Speed and digit-precision matter
-most. Numbers below are from real pump-display probes against a
-free-tier account (truth: cost=46.84, volume=12.561 gal,
-ppu=3.729 computed).
+most. Numbers below are from real pump-display probes run in 2026 on
+what was then a free-tier account (truth: cost=46.84,
+volume=12.561 gal, ppu=3.729 computed). "Free-tier" in the notes means
+that old tier; Ollama Cloud now needs paid credits.
 
 | Model                       | Latency | OCR result | Notes                                                                                               |
 | --------------------------- | ------- | ---------- | --------------------------------------------------------------------------------------------------- |
@@ -144,12 +198,11 @@ JSON, defeating the cloud latency win. Use the `-instruct` variant.
 **Override the default:** set `OLLAMA_CLOUD_MODEL=<model-name>` in
 your `.env`. Default is `gemma4:31b`.
 
-**Free-tier quotas.** Free tier has a weekly GPU-time budget. When
-exhausted, calls return HTTP 429; the chain automatically falls
-through to the next configured slot (e.g. OpenRouter or local
-ollama). No proactive cooldown — the next OCR call retries cloud as
-if nothing happened, which is correct behaviour the first time the
-quota window resets.
+**Credits and quotas.** As of December 2026 Ollama Cloud needs paid
+usage credits; without them calls return HTTP 402, and an exhausted
+quota returns HTTP 429. Either way the chain falls through to the next
+configured slot (e.g. OpenRouter or local ollama). No proactive
+cooldown — the next OCR call retries cloud as if nothing happened.
 
 Full env-var reference:
 [`docs/user/configuration.md`](configuration.md#photo-ocr-v020).
@@ -366,3 +419,27 @@ The photo goes onto the LubeLogger odometer record:
 | _OCR rate limit reached, try again in Ns_                       | 429 — > 20 calls in the last hour                                        | Wait `N` seconds; if hitting this routinely, raise `OCR_RATE_LIMIT_PER_HOUR`              |
 | _OCR budget for today reached_                                  | 402 — daily $ cap exhausted                                              | Wait until UTC rollover (00:00 UTC) or raise `OCR_DAILY_BUDGET_USD`                       |
 | _Photo too large — try again_                                   | 413 — file exceeds `OCR_MAX_IMAGE_MB` (default 5 MiB)                    | Should be rare; the in-browser resize keeps photos well under this. Re-take and try again |
+
+### Why did it use my second reader?
+
+Every time a later reader answers because an earlier one failed, the
+server logs a warning with the skipped reader's own error:
+
+```json
+{
+  "from": "openai-compatible",
+  "to": "openrouter",
+  "reason": "openai-compatible 429: {\"error\":{\"message\":\"Rate limit reached …\"}}",
+  "failures": [{ "slot": "openai-compatible", "code": "HTTP" }],
+  "level": "warn",
+  "msg": "ocr provider fellback"
+}
+```
+
+| `reason` starts with…   | Means                                                                       | What to do                                                                                |
+| ----------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `<slot> 401` / `403`    | Bad or revoked API key, or the model isn't on your plan                     | Check the key and model name                                                              |
+| `<slot> 402`            | Out of credits (Ollama Cloud, OpenRouter)                                   | Add credits, or drop that reader from `OCR_PROVIDER_CHAIN`                                |
+| `<slot> 429`            | Rate limit (Groq's free tier hits it at a couple of reads a minute)         | Nothing — the next reader covers it; slow down or upgrade                                 |
+| `<slot> 400`            | The model refused the request — it may not take images or structured output | Pick a vision model that supports JSON-schema output                                      |
+| `<slot> request failed` | Timeout, DNS or connection refused                                          | Check the URL and that the service is up; raise the slot's timeout for a slow local model |

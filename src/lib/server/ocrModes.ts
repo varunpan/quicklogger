@@ -99,6 +99,10 @@ function buildPumpPrompt(ctx?: PromptContext): string {
   return paragraphs.join('\n\n');
 }
 
+// Strict structured output: every property listed in `required` and
+// `additionalProperties: false`. OpenAI-style strict mode (Groq, OpenAI) rejects
+// a schema without both with HTTP 400; Ollama and OpenRouter accept either way.
+// ocrModes.test.ts holds every mode's schema to this rule.
 const PUMP_SCHEMA = {
   type: 'object',
   required: ['volume', 'volumeUnit', 'cost', 'pricePerUnit'],
@@ -107,7 +111,8 @@ const PUMP_SCHEMA = {
     volumeUnit: { type: 'string', enum: ['gal', 'L'] },
     cost: { type: 'number' },
     pricePerUnit: { type: 'number' }
-  }
+  },
+  additionalProperties: false
 };
 
 function isObj(value: unknown): value is Record<string, unknown> {
@@ -219,12 +224,14 @@ function buildOdometerPrompt(ctx?: PromptContext): string {
   return lines.join(' ');
 }
 
+// Same strict-output rule as PUMP_SCHEMA.
 const ODOMETER_SCHEMA = {
   type: 'object',
   required: ['odometer'],
   properties: {
     odometer: { type: 'number' }
-  }
+  },
+  additionalProperties: false
 };
 
 const ODOMETER_CONTRACT: ModeContract<OcrOdometerResult> = {
