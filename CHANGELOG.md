@@ -4,6 +4,26 @@ All notable changes to this project are documented here. Format roughly follows 
 
 ## [0.4.0] — Unreleased
 
+### Highlights
+
+- **Log Odometer** — a new page for odometer readings without a fill-up,
+  with **Equip / Unequip** buttons so a trailer (or any LubeLogger
+  Equipment) is credited the miles it actually travelled. Works offline,
+  like fill-ups.
+- **Read the odometer from a photo** on Log Odometer, the same way as on
+  Log Fuel.
+- **Groq vision models now work for photo reading**, through the
+  OpenAI-compatible reader slot, with a setup guide in
+  `docs/user/photo-ocr.md`. The server log now says why a reader was
+  skipped.
+- **History** shows odometer readings, and which equipment a fill-up
+  counted toward.
+- **SvelteKit 3** and adapter-node 6 under the hood, plus dependency
+  security fixes and Node 24.24.0. Nothing changes in how the app looks or
+  works.
+- **Heads-up:** Ollama Cloud dropped its free tier. If it was your photo
+  reader, the photo guide covers Groq, OpenRouter and local alternatives.
+
 ### Added
 
 - **Log Odometer page (`/odometer`) — odometer entries without a fill-up,
