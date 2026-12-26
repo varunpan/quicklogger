@@ -7,7 +7,7 @@ import type { OdometerRecord } from '#lib/server/lubelogger.ts';
 import { loadEnv } from '#lib/server/env.ts';
 
 const upstream = setupServer();
-beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => upstream.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => upstream.resetHandlers());
 afterAll(() => upstream.close());
 beforeEach(() => _resetForTests());
@@ -267,7 +267,7 @@ describe('POST /api/odometer', () => {
 
     it('ignores a non-boolean includeEquipped (no equipment GET)', async () => {
       stubUpstream();
-      // onUnhandledRequest: 'error' fails the test if the equipment GET happens.
+      // onUnhandledFrame: 'error' fails the test if the equipment GET happens.
       const res = await POST(postEvent(valid({ includeEquipped: 'yes' })));
       expect(res.status).toBe(200);
     });

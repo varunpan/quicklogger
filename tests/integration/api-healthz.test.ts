@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { GET } from '../../src/routes/healthz/+server';
 
 const upstream = setupServer();
-beforeAll(() => upstream.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => upstream.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => upstream.resetHandlers());
 afterAll(() => upstream.close());
 

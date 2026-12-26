@@ -6,7 +6,7 @@ import { LubeLoggerClient } from './lubelogger';
 import type { Logger } from './logger';
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -485,7 +485,7 @@ describe('LubeLoggerClient', () => {
     server.use(
       http.get(`${BASE}/api/vehicle/equipmentrecords`, () => HttpResponse.json([TRAILER_RAW]))
     );
-    // No PUT handler: onUnhandledRequest would fail the test if one were sent.
+    // No PUT handler: onUnhandledFrame would fail the test if one were sent.
     const out = await client().setEquipmentEquipped(1, 7, false);
     expect(out.isEquipped).toBe(false);
   });

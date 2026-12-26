@@ -329,10 +329,9 @@ publishing a malicious version of a real package:
 | `cooldown: default-days: 7`           | `.github/dependabot.yml` (`npm`) | Dependabot version-update PRs wait out the same 7 days. Security updates aren't subject to the cooldown.                                                                                                                            |
 | `allow-git=none`, `allow-remote=none` | `.npmrc`                         | Registry packages only — no git or tarball-URL dependencies anywhere in the tree.                                                                                                                                                   |
 
-`ignore-scripts` costs nothing today: the tree's only packages with install
-scripts are `msw` (its postinstall only copies the mock service worker when
-`msw.workerDirectory` is set, which it isn't) and `fsevents` (macOS-only, never
-installed on Linux). `min-release-age`, `allow-git` and `allow-remote` need
+`ignore-scripts` costs nothing today: the tree's only package with an install
+script is `fsevents` (macOS-only, never installed on Linux). MSW dropped its
+postinstall in v3. `min-release-age`, `allow-git` and `allow-remote` need
 npm 11 — Node 24's bundled npm, which CI uses; npm 10 silently ignores them.
 The image's `deps` stage never sees `.npmrc` (the later `build` stage copies
 the whole tree but only prunes), but `npm ci` installs exactly what

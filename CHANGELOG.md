@@ -21,6 +21,12 @@ All notable changes to this project are documented here. Format roughly follows 
   changes). It needs Node 22.22.2+ or 24.15+ to run the tests.
 - **jest-dom 8** for the unit tests' DOM matchers (test-only, no code
   changes).
+- **MSW 3** for mocking LubeLogger in the server tests (test-only). The
+  tests' `onUnhandledRequest: 'error'` becomes `onUnhandledFrame: 'error'`,
+  MSW 3's name for it, so an unmocked request still fails the test. The test
+  config now gives only the browser-like test environment Svelte's `browser`
+  build condition. Before, it also reached Node, and MSW 3's interceptors
+  refuse to load under it.
 
 ### Fixed
 
