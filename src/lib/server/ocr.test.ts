@@ -799,4 +799,60 @@ describe('runOcrPipeline — branch logging', () => {
       runOcrPipeline({ bytes: JPEG_HEAD, mode: 'odometer', provider, env: envOverrides({}) })
     ).resolves.toBeDefined();
   });
+
+  it("logs the skipped slot's own error with the fall-back warning", async () => {
+    const strict: OcrProvider = {
+      name: 'openai-compatible',
+      estimateCostCents: () => 0.006,
+      extract: async () => {
+        throw new OcrProviderError(
+          'HTTP',
+          'openai-compatible 400: {"error":{"message":"additionalProperties:false must be set"}}'
+        );
+      }
+    };
+    const fallback: OcrProvider = {
+      name: 'openrouter',
+      estimateCostCents: () => 0.006,
+      extract: async () => ({ odometer: 12345 })
+    };
+    const { logger, recs } = captureLogger();
+    const r = await runOcrPipeline({
+      bytes: JPEG_HEAD,
+      mode: 'odometer',
+      provider: new ChainOcrProvider([strict, fallback]),
+      env: envOverrides({}),
+      logger
+    });
+    expect(r.ok).toBe(true);
+    const w = recs.find((rec) => rec.msg === 'ocr provider fellback');
+    expect(w?.level).toBe('warn');
+    expect(w?.ctx.from).toBe('openai-compatible');
+    expect(w?.ctx.to).toBe('openrouter');
+    expect(w?.ctx.reason).toContain('openai-compatible 400');
+    expect(w?.ctx.reason).toContain('additionalProperties');
+    expect(w?.ctx.failures).toEqual([{ slot: 'openai-compatible', code: 'HTTP' }]);
+  });
+
+  it('does not warn about a fall-back when the first slot answers', async () => {
+    const first: OcrProvider = {
+      name: 'openai-compatible',
+      estimateCostCents: () => 0.006,
+      extract: async () => ({ odometer: 12345 })
+    };
+    const second: OcrProvider = {
+      name: 'openrouter',
+      estimateCostCents: () => 0.006,
+      extract: async () => ({ odometer: 99999 })
+    };
+    const { logger, recs } = captureLogger();
+    await runOcrPipeline({
+      bytes: JPEG_HEAD,
+      mode: 'odometer',
+      provider: new ChainOcrProvider([first, second]),
+      env: envOverrides({}),
+      logger
+    });
+    expect(recs.find((rec) => rec.msg === 'ocr provider fellback')).toBeUndefined();
+  });
 });

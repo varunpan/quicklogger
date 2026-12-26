@@ -59,9 +59,29 @@ All notable changes to this project are documented here. Format roughly follows 
   before it, so the new record is a zero-length trip and no miles are
   credited twice — the same order LubeLogger's own recalculate uses.
 - **Log Odometer reads the odometer from a photo.** The same "Odometer photo" button as Log Fuel: snap the dash, check the reading, tap Use. The photo is attached to the LubeLogger odometer record (untick "Attach photo" to skip it); readings saved offline go without the photo.
+- **Groq vision models work for photo reading (and other strict
+  OpenAI-compatible endpoints).** The `openai-compatible` reader slot
+  already existed, but Groq's strict structured-output mode rejected
+  quicklogger's reply format with HTTP 400 on every photo, so a Groq reader
+  was always skipped. Both reply formats (pump and odometer) now set
+  `additionalProperties: false`, which strict mode requires, and a test
+  holds every format to that rule. Setup — key, model, and where Groq goes
+  in `OCR_PROVIDER_CHAIN` — is in `docs/user/photo-ocr.md` ("Option D —
+  Groq"). `.env.example` and the docs now name a current Groq vision model
+  (`qwen/qwen3.8-27b`) instead of a retired one, and say that Ollama Cloud
+  needs paid credits now (it dropped its free tier).
 
 ### Changed
 
+- **The `ocr provider fellback` warning says why.** When a later reader
+  answers because an earlier one failed, the warning's `reason` now carries
+  the skipped reader's own error — its HTTP status and the start of the
+  upstream reply (a 400, 401, 402, 429…) or the timeout — plus a `failures`
+  list, instead of the constant "previous slot failed". A reader that fails
+  on every photo is now obvious from the log. See
+  `docs/technical/photo-ocr.md` § Fallback through the chain.
+- `compose.dev.yml` forwards `OPENROUTER_*` and `OPENAI_COMPATIBLE_*`, so the
+  dev prod-mirror can run OpenRouter and Groq readers.
 - SvelteKit 3 (3.5.3) and adapter-node 6. No user-visible change. The `@sveltejs/kit` `cookie` override (added in 0.3.4) is dropped because kit 3 ships cookie v2.
 - `/api/fuelup`'s duplicate guard and the Content-Length pre-check used by
   `/api/fuelup` and `/api/ocr` moved to shared modules
@@ -124,6 +144,10 @@ All notable changes to this project are documented here. Format roughly follows 
   re-seeding, never-loaded equipment, submit → Maintenance, lower-reading
   check, 4xx rejection, queued-offline → History, offline snapshot fallback,
   seeded History rows). New `seedOdometerEntry` e2e fixture.
+- OCR: every mode's schema is checked for strict-mode rules
+  (`additionalProperties: false`, every property required);
+  `ChainOcrProvider.lastFailures` and the fall-back warning's `reason` are
+  covered.
 
 ## [0.3.5] — 2026-10-21
 

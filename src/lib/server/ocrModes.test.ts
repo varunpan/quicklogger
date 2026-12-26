@@ -69,6 +69,22 @@ describe('MODES map', () => {
       expect(typeof m.validateRanges).toBe('function');
     }
   });
+
+  // Groq / OpenAI strict json_schema returns HTTP 400 unless the schema sets
+  // additionalProperties: false and lists every property as required.
+  it('every schema is strict: additionalProperties false and every property required', () => {
+    for (const [name, m] of Object.entries(MODES) as [string, ModeContract][]) {
+      const schema = m.schema as {
+        additionalProperties?: unknown;
+        required?: string[];
+        properties?: Record<string, unknown>;
+      };
+      expect(schema.additionalProperties, name).toBe(false);
+      expect([...(schema.required ?? [])].sort(), name).toEqual(
+        Object.keys(schema.properties ?? {}).sort()
+      );
+    }
+  });
 });
 
 describe('pump contract', () => {

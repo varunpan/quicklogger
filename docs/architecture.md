@@ -207,12 +207,18 @@ chat-completions shape, `max_tokens: 256` (anti-runaway), and
 `response_format: { type: 'json_schema', strict: true, schema }`.
 Strict `JSON.parse` on success — the `strict: true` contract is
 enforced by OpenRouter and any well-behaved OAI-compatible endpoint.
+Strict mode on Groq and OpenAI also demands that every schema list
+all its properties as `required` and set `additionalProperties: false`
+(missing it is an HTTP 400 on every call); the mode schemas follow that
+rule from v0.4.0 and a test holds them to it — see
+[`photo-ocr.md` § Strict structured output](./technical/photo-ocr.md#strict-structured-output-v040).
 
 **ChainOcrProvider** — wraps an ordered list of providers, tries them
 in sequence. Bounded — each slot is tried at most once per request.
 On total failure the last error propagates and the route handler
 maps it to `502 Bad Gateway`. `activeProvider` and `lastFellbackFrom`
-getters drive audit attribution. `name` getter returns the active
+getters drive audit attribution; `lastFailures` (v0.4.0) carries each
+skipped slot's error for the `ocr provider fellback` warning. `name` getter returns the active
 provider's name (or `chain[0].name` before any extract has run).
 
 ### OCR dispatcher (`src/lib/server/ocr.ts` — pipeline)

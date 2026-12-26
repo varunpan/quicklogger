@@ -110,16 +110,16 @@ docker compose -f compose.dev.yml up --build
 | `TRAEFIK_NETWORK_EXTERNAL` | `false`                    | `true` to join an existing external network      |
 
 App env: the core vars (`LUBELOGGER_*`, `FX_PROVIDERS`, `LOG_LEVEL`,
-`OCR_PROVIDER_CHAIN`, and the `OLLAMA_VISION_*` / `OLLAMA_CLOUD_*` slots) read
-from `.env` like the other compose files; see `.env.example`. Two deliberate
+`OCR_PROVIDER_CHAIN`, and the `OLLAMA_VISION_*` / `OLLAMA_CLOUD_*` /
+`OPENROUTER_*` / `OPENAI_COMPATIBLE_*` slots) read from `.env` like the other
+compose files; see `.env.example`. Two deliberate
 deviations: `OLLAMA_VISION_URL` is hardcoded to
 `http://host.docker.internal:11434` (a host-path `localhost` value would
 resolve to the container itself — see the in-file comment), and the on-disk
 paths (`FX_CACHE_PATH`, `LOG_FILE_PATH`, `OCR_BUDGET_PATH`, `OCR_AUDIT_PATH`,
 `OCR_AUDIT_KEY_PATH`) are pinned under `/data`. Vars the file doesn't forward
-(`OPENROUTER_*`, `OPENAI_COMPATIBLE_*`, the `OCR_*` budget / rate-limit /
-range / image-size knobs, `LOG_PRETTY`, `LOG_FILE_MAX_*`) fall back to their
-app defaults. Logs land
+(the `OCR_*` budget / rate-limit / range / image-size knobs, `LOG_PRETTY`,
+`LOG_FILE_MAX_*`) fall back to their app defaults. Logs land
 in `./data/logs/quicklogger.log` via the `./data:/data` bind mount, so the
 host-side log read works the same as the `node build` UAT path.
 

@@ -215,10 +215,22 @@ export class OpenRouterOcrProvider implements OcrProvider {
 // slot in `lastFellbackFrom` when fall-through occurred (preserves
 // the 2-link audit semantics of the v0.2.x feature for chains of any
 // length — full breadcrumb is YAGNI for personal use).
+/** One failed attempt during a chain's extract(): which slot, and why. */
+export interface OcrSlotFailure {
+  slot: OcrSlotName;
+  /** OcrProviderError code (HTTP, NETWORK, PARSE, NO_CONTENT, …), or
+   *  'UNEXPECTED' for any other throw. */
+  code: string;
+  /** The provider's error message. Slot errors already carry the upstream
+   *  status and the first 200 chars of its body, e.g. "openai-compatible 400: …". */
+  message: string;
+}
+
 export class ChainOcrProvider implements OcrProvider {
   private _activeProvider: OcrProvider | null = null;
   private _lastFellbackFrom: OcrSlotName | null = null;
   private _lastFailedCostCents = 0;
+  private _lastFailures: OcrSlotFailure[] = [];
 
   constructor(private readonly _chain: OcrProvider[]) {
     if (_chain.length === 0) throw new Error('ChainOcrProvider requires at least one provider');
@@ -242,6 +254,13 @@ export class ChainOcrProvider implements OcrProvider {
   get lastFailedCostCents(): number {
     return this._lastFailedCostCents;
   }
+  /** Every slot that failed during the last extract(), in chain order, with
+   *  its reason. Empty when the first slot answered. Reset at the start of
+   *  each extract(). The pipeline logs it with the fall-back warning so a
+   *  skipped slot's real error (a 400, a 429, a timeout) is visible. */
+  get lastFailures(): readonly OcrSlotFailure[] {
+    return this._lastFailures;
+  }
 
   // Reflects the active provider's slot when one has served a call;
   // otherwise the first chain link's slot (default identity, used by
@@ -258,6 +277,7 @@ export class ChainOcrProvider implements OcrProvider {
     let lastErr: Error | undefined;
     this._lastFellbackFrom = null;
     this._lastFailedCostCents = 0;
+    this._lastFailures = [];
     for (let i = 0; i < this._chain.length; i++) {
       const p = this._chain[i];
       try {
@@ -267,6 +287,11 @@ export class ChainOcrProvider implements OcrProvider {
         return result;
       } catch (err) {
         lastErr = err as Error;
+        this._lastFailures.push({
+          slot: p.name,
+          code: err instanceof OcrProviderError ? err.code : 'UNEXPECTED',
+          message: err instanceof Error ? err.message : String(err)
+        });
         // A response was received unless the failure was NETWORK — the
         // upstream billed the call even though it's useless to us. Count
         // non-OcrProviderError throws too (conservative: an unexpected
