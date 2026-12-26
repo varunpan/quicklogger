@@ -134,13 +134,13 @@
           </span>
         </div>
         {#if r.userMetric === 'Date' || r.userMetric === 'Both'}
-          {@const line = dateLine(r)}
+          {const line = $derived(dateLine(r))}
           {#if line}
             <div class="text-xs text-zinc-500 mt-1">{line}</div>
           {/if}
         {/if}
         {#if r.userMetric === 'Odometer' || r.userMetric === 'Both'}
-          {@const line = odometerLine(r)}
+          {const line = $derived(odometerLine(r))}
           {#if line}
             <div class="text-xs text-zinc-500 mt-1">{line}</div>
           {/if}

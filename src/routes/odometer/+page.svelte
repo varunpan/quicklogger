@@ -593,7 +593,6 @@
       <div class="relative">
         <input
           id="odo-only"
-          class="field-input min-w-0"
           type="number"
           inputmode="numeric"
           step="1"
@@ -606,7 +605,7 @@
             odometerEdited = true;
             lowerAcknowledged = false;
           }}
-          class:text-zinc-400={!odometerEdited && odometer !== ''}
+          class={['field-input min-w-0', !odometerEdited && odometer !== '' && 'text-zinc-400']}
         />
         {#if !odometerEdited && odometer !== ''}
           <span class="badge absolute top-1.5 right-2 text-zinc-500 bg-zinc-700/60">
@@ -615,8 +614,8 @@
         {/if}
       </div>
       {#if delta !== null}
-        <div class="text-xs text-zinc-500 mt-1 px-1" class:text-amber-300={delta < 0}>
-          <span class="font-semibold" class:text-blue-400={delta >= 0}
+        <div class={['text-xs text-zinc-500 mt-1 px-1', delta < 0 && 'text-amber-300']}>
+          <span class={['font-semibold', delta >= 0 && 'text-blue-400']}
             >{delta > 0 ? '+' : ''}{delta} {DIST_UNIT}</span
           > since last reading
         </div>
@@ -704,15 +703,14 @@
             type="button"
             data-testid="equip-{e.id}"
             disabled={!canEquip}
-            class="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold border"
-            class:bg-blue-600={canEquip && !e.isEquipped}
-            class:border-blue-600={canEquip && !e.isEquipped}
-            class:text-white={canEquip && !e.isEquipped}
-            class:border-zinc-500={canEquip && e.isEquipped}
-            class:text-zinc-200={canEquip && e.isEquipped}
-            class:bg-zinc-700={!canEquip}
-            class:border-zinc-700={!canEquip}
-            class:text-zinc-500={!canEquip}
+            class={[
+              'shrink-0 rounded-lg px-3 py-2 text-sm font-semibold border',
+              !canEquip
+                ? 'bg-zinc-700 border-zinc-700 text-zinc-500'
+                : e.isEquipped
+                  ? 'border-zinc-500 text-zinc-200'
+                  : 'bg-blue-600 border-blue-600 text-white'
+            ]}
             onclick={() => changeEquipment(e)}
           >
             {equipping === e.id ? 'Saving…' : e.isEquipped ? 'Unequip' : 'Equip'}
@@ -791,9 +789,8 @@
       {/if}
       <span class="flex-1 min-w-0">
         <span
-          class="block text-sm font-semibold"
-          class:text-zinc-100={attachPhoto}
-          class:text-zinc-300={!attachPhoto}>Attach photo to this record</span
+          class={['block text-sm font-semibold', attachPhoto ? 'text-zinc-100' : 'text-zinc-300']}
+          >Attach photo to this record</span
         >
         <span class="block text-xs text-zinc-500 mt-0.5">Odometer photo from this session</span>
       </span>
@@ -822,10 +819,14 @@
   {#if toast}
     <div
       role={toast.kind === 'error' ? 'alert' : 'status'}
-      class="mt-4 rounded-xl px-4 py-3 text-sm"
-      class:bg-emerald-600={toast.kind === 'success'}
-      class:bg-amber-600={toast.kind === 'queued' || toast.kind === 'warning'}
-      class:bg-rose-600={toast.kind === 'error'}
+      class={[
+        'mt-4 rounded-xl px-4 py-3 text-sm',
+        {
+          'bg-emerald-600': toast.kind === 'success',
+          'bg-amber-600': toast.kind === 'queued' || toast.kind === 'warning',
+          'bg-rose-600': toast.kind === 'error'
+        }
+      ]}
     >
       {toast.text}
     </div>

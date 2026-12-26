@@ -990,7 +990,6 @@
       <div class="relative">
         <input
           id="odometer"
-          class="field-input min-w-0"
           type="number"
           inputmode="numeric"
           step="1"
@@ -1002,7 +1001,7 @@
             odometerEdited = true;
             clearSmartCheckIssues();
           }}
-          class:text-zinc-400={!odometerEdited && odometer !== ''}
+          class={['field-input min-w-0', !odometerEdited && odometer !== '' && 'text-zinc-400']}
           placeholder={placeholderOdometer()}
         />
         {#if !odometerEdited && odometer !== ''}
@@ -1079,16 +1078,12 @@
       <div class="flex bg-zinc-800 rounded-xl p-1 w-20 shrink-0">
         <button
           type="button"
-          class="toggle-pill flex-1"
-          class:active={volumeUnit === 'gal'}
-          class:inactive={volumeUnit !== 'gal'}
+          class={['toggle-pill flex-1', volumeUnit === 'gal' ? 'active' : 'inactive']}
           onclick={() => (volumeUnit = 'gal')}>Gal</button
         >
         <button
           type="button"
-          class="toggle-pill flex-1"
-          class:active={volumeUnit === 'L'}
-          class:inactive={volumeUnit !== 'L'}
+          class={['toggle-pill flex-1', volumeUnit === 'L' ? 'active' : 'inactive']}
           onclick={() => (volumeUnit = 'L')}>L</button
         >
       </div>
@@ -1140,22 +1135,20 @@
   <div class="grid grid-cols-2 gap-2 mb-3">
     <button
       type="button"
-      class="rounded-xl py-2 text-sm font-semibold"
-      class:bg-blue-600={isFillToFull}
-      class:text-white={isFillToFull}
-      class:bg-zinc-800={!isFillToFull}
-      class:text-zinc-400={!isFillToFull}
+      class={[
+        'rounded-xl py-2 text-sm font-semibold',
+        isFillToFull ? 'bg-blue-600 text-white' : 'bg-zinc-800 text-zinc-400'
+      ]}
       onclick={() => (isFillToFull = !isFillToFull)}
       >{isFillToFull ? '✓ Fill to full' : 'Fill to full'}</button
     >
 
     <button
       type="button"
-      class="rounded-xl py-2 text-sm font-semibold"
-      class:bg-blue-600={missedFuelup}
-      class:text-white={missedFuelup}
-      class:bg-zinc-800={!missedFuelup}
-      class:text-zinc-400={!missedFuelup}
+      class={[
+        'rounded-xl py-2 text-sm font-semibold',
+        missedFuelup ? 'bg-blue-600 text-white' : 'bg-zinc-800 text-zinc-400'
+      ]}
       onclick={() => (missedFuelup = !missedFuelup)}
     >
       {missedFuelup ? '✓ Missed fillup' : 'Missed fillup'}
@@ -1252,9 +1245,8 @@
       {/if}
       <span class="flex-1 min-w-0">
         <span
-          class="block text-sm font-semibold"
-          class:text-zinc-100={attachPhotos}
-          class:text-zinc-300={!attachPhotos}>{attachLabel}</span
+          class={['block text-sm font-semibold', attachPhotos ? 'text-zinc-100' : 'text-zinc-300']}
+          >{attachLabel}</span
         >
         <span class="block text-xs text-zinc-500 mt-0.5">{attachSubLabel}</span>
       </span>
@@ -1285,10 +1277,14 @@
          transient panel that lacked one (review Q5). Errors are assertive. -->
     <div
       role={toast.kind === 'error' ? 'alert' : 'status'}
-      class="mt-4 rounded-xl px-4 py-3 text-sm"
-      class:bg-emerald-600={toast.kind === 'success'}
-      class:bg-amber-600={toast.kind === 'queued' || toast.kind === 'warning'}
-      class:bg-rose-600={toast.kind === 'error'}
+      class={[
+        'mt-4 rounded-xl px-4 py-3 text-sm',
+        {
+          'bg-emerald-600': toast.kind === 'success',
+          'bg-amber-600': toast.kind === 'queued' || toast.kind === 'warning',
+          'bg-rose-600': toast.kind === 'error'
+        }
+      ]}
     >
       {toast.text}
     </div>

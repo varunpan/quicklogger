@@ -142,17 +142,18 @@
   type="button"
   tabindex="-1"
   aria-label="Close menu"
-  class="fixed inset-0 z-40 bg-black/60 transition-opacity duration-200"
-  class:opacity-0={!drawerOpen}
-  class:pointer-events-none={!drawerOpen}
-  class:opacity-100={drawerOpen}
+  class={[
+    'fixed inset-0 z-40 bg-black/60 transition-opacity duration-200',
+    drawerOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+  ]}
   onclick={close}
 ></button>
 
 <aside
-  class="fixed inset-y-0 left-0 z-50 w-72 bg-zinc-950 border-r border-zinc-800 px-5 py-6 flex flex-col transition-transform duration-200 ease-out"
-  class:-translate-x-full={!drawerOpen}
-  class:translate-x-0={drawerOpen}
+  class={[
+    'fixed inset-y-0 left-0 z-50 w-72 bg-zinc-950 border-r border-zinc-800 px-5 py-6 flex flex-col transition-transform duration-200 ease-out',
+    drawerOpen ? 'translate-x-0' : '-translate-x-full'
+  ]}
   inert={!drawerOpen}
 >
   <div class="flex items-center justify-between mb-6">
@@ -183,10 +184,10 @@
           <a
             href={item.href}
             onclick={close}
-            class="block px-3 py-3 rounded-lg text-base"
-            class:bg-zinc-800={isActive(item.href)}
-            class:text-blue-400={isActive(item.href)}
-            class:text-zinc-200={!isActive(item.href)}
+            class={[
+              'block px-3 py-3 rounded-lg text-base',
+              isActive(item.href) ? 'bg-zinc-800 text-blue-400' : 'text-zinc-200'
+            ]}
             aria-current={isActive(item.href) ? 'page' : undefined}
           >
             {item.label}

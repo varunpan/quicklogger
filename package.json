@@ -43,7 +43,7 @@
     "msw": "^3.0.12",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.1.1",
-    "svelte": "^5.61.1",
+    "svelte": "^5.62.0",
     "svelte-check": "^4.8.1",
     "svelte-eslint-parser": "^1.13.0",
     "tailwindcss": "^4.3.5",

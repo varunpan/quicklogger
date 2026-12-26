@@ -65,18 +65,14 @@
     <div class="flex bg-zinc-800 rounded-xl p-1">
       <button
         type="button"
-        class="toggle-pill flex-1"
-        class:active={prefs.defaultVolumeUnit === 'gal'}
-        class:inactive={prefs.defaultVolumeUnit !== 'gal'}
+        class={['toggle-pill flex-1', prefs.defaultVolumeUnit === 'gal' ? 'active' : 'inactive']}
         onclick={() => updateUnit('gal')}
       >
         Gallons
       </button>
       <button
         type="button"
-        class="toggle-pill flex-1"
-        class:active={prefs.defaultVolumeUnit === 'L'}
-        class:inactive={prefs.defaultVolumeUnit !== 'L'}
+        class={['toggle-pill flex-1', prefs.defaultVolumeUnit === 'L' ? 'active' : 'inactive']}
         onclick={() => updateUnit('L')}
       >
         Liters
@@ -106,16 +102,12 @@
       <div class="flex bg-zinc-800 rounded-xl p-1 shrink-0" style="width: 96px;">
         <button
           type="button"
-          class="toggle-pill flex-1"
-          class:active={prefs.odometerPrefillEnabled}
-          class:inactive={!prefs.odometerPrefillEnabled}
+          class={['toggle-pill flex-1', prefs.odometerPrefillEnabled ? 'active' : 'inactive']}
           onclick={() => updatePrefillEnabled(true)}>On</button
         >
         <button
           type="button"
-          class="toggle-pill flex-1"
-          class:active={!prefs.odometerPrefillEnabled}
-          class:inactive={prefs.odometerPrefillEnabled}
+          class={['toggle-pill flex-1', !prefs.odometerPrefillEnabled ? 'active' : 'inactive']}
           onclick={() => updatePrefillEnabled(false)}>Off</button
         >
       </div>
@@ -151,16 +143,12 @@
       <div class="flex bg-zinc-800 rounded-xl p-1 shrink-0" style="width: 96px;">
         <button
           type="button"
-          class="toggle-pill flex-1"
-          class:active={prefs.smartChecksEnabled}
-          class:inactive={!prefs.smartChecksEnabled}
+          class={['toggle-pill flex-1', prefs.smartChecksEnabled ? 'active' : 'inactive']}
           onclick={() => updateSmartChecks(true)}>On</button
         >
         <button
           type="button"
-          class="toggle-pill flex-1"
-          class:active={!prefs.smartChecksEnabled}
-          class:inactive={prefs.smartChecksEnabled}
+          class={['toggle-pill flex-1', !prefs.smartChecksEnabled ? 'active' : 'inactive']}
           onclick={() => updateSmartChecks(false)}>Off</button
         >
       </div>
