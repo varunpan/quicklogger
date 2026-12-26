@@ -9,14 +9,19 @@ All notable changes to this project are documented here. Format roughly follows 
 ### Changed
 
 - **Dev tooling updated:** Playwright 1.66.1, ESLint 10.17, Prettier
-  3.10.3, Svelte 5.61.1, svelte-check 4.8.1, typescript-eslint 8.76 and
-  Vite 8.4.4. Svelte and Vite go into the built app; the rest is dev-only.
-  Svelte stops at 5.61 for now: 5.62 deprecates `class:` directives and
-  `{@const}`, and `npm run check` fails on warnings, so 5.62 needs a markup
-  migration of its own. `prettier-plugin-svelte` stays on 4.1.1, because
-  4.2 still reformats inline markup in a way that changes rendered spacing
-  (the fuel form's "+300 mi this tank" line). With Playwright 1.66 the
-  end-to-end tests run directly on an Ubuntu 26.04 host again.
+  3.10.3, svelte-check 4.8.1, typescript-eslint 8.76 and Vite 8.4.4. Vite
+  goes into the built app; the rest is dev-only. `prettier-plugin-svelte`
+  stays on 4.1.1, because 4.2 still reformats inline markup in a way that
+  changes rendered spacing (the fuel form's "+300 mi this tank" line). With
+  Playwright 1.66 the end-to-end tests run directly on an Ubuntu 26.04 host
+  again.
+- **Svelte 5.62**, which goes into the built app. 5.62 deprecates `class:`
+  directives and `{@const}` tags, and `npm run check` fails on warnings, so
+  the six pages that used them (the layout, Log Fuel, Log Odometer, History,
+  Maintenance and Settings) now use a `class={[...]}` list and
+  `{const x = $derived(...)}` declaration tags instead. Each element gets the
+  same classes under the same conditions as before, so nothing should look
+  different.
 - **jsdom 31** for the unit tests' browser environment (test-only, no code
   changes). It needs Node 22.22.2+ or 24.15+ to run the tests.
 - **jest-dom 8** for the unit tests' DOM matchers (test-only, no code

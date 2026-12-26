@@ -174,7 +174,7 @@
 {:else}
   {#each visible as row (row.key)}
     {#if row.kind === 'odometer'}
-      {@const entry = row.entry}
+      {const entry = $derived(row.entry)}
       <div class="bg-zinc-800 rounded-xl px-4 py-3 mb-2" data-testid="odometer-card">
         <div class="flex items-center gap-2">
           <span class="badge border shrink-0 text-blue-300 bg-blue-500/15 border-blue-500/30">
@@ -217,13 +217,10 @@
         {/if}
       </div>
     {:else}
-      {@const entry = row.entry}
-      {@const tagList = tagsOf(entry.input.tags)}
-      {@const unitPrice = unitPriceDisplay(
-        entry.input,
-        entry.converted,
-        instanceCurrency,
-        instanceUnit
+      {const entry = $derived(row.entry)}
+      {const tagList = $derived(tagsOf(entry.input.tags))}
+      {const unitPrice = $derived(
+        unitPriceDisplay(entry.input, entry.converted, instanceCurrency, instanceUnit)
       )}
       <div class="bg-zinc-800 rounded-xl px-4 py-3 mb-2" data-testid="fillup-card">
         <div class="flex items-center gap-2">
