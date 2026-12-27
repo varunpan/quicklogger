@@ -141,6 +141,10 @@ request — `LubeLoggerClient`, `runOcrPipeline`, `selectProvider` — still rec
 
 **Rotation by `rotating-file-stream`, not by the logger itself.** The npm package handles the size watcher, atomic rename, and `maxFiles` eviction. Reimplementing that for the sake of one less dep would be a long tail of edge cases (mid-write rotation, fs race) the package already solves.
 
+**The sink passes rotating-file-stream a file name and a folder, not a path.** `defaultOpenFileSink` calls `createStream(basename(path), { path: dirname(path), … })`. rotating-file-stream treats its first argument as a file name and builds rotated names as `<YYYYMMDD-HHMM>-<n>-<name>` inside `options.path`, which defaults to the working directory. Before v0.4.1 the whole path went in as the name, so a rotation tried to create a folder like `./20261226-2142-1-/data/logs/` under the working directory. On a read-only container that fails, and the file went quiet. A unit test now rotates a real stream from an empty working directory and checks that everything lands in the log's own folder.
+
+**A sink error drops the file, not the logger.** The first `error` from the file stream writes one `log file disabled` warn to stdout and stops writing to the file. rotating-file-stream destroys itself after its first error anyway, so retrying would only throw again, and stdout is the stream `docker logs` reads.
+
 ## Future considerations
 
 - **Sampling for `info` records on hot paths.** No need yet — sub-100 req/min on the homelab. Add if any deployment outgrows it.

@@ -285,6 +285,9 @@ major below what jsdom wanted. **Re-check this override's direction after every
 `jsdom` major**: compare `require('jsdom/package.json').dependencies.undici`
 against the pin, and raise the pin to match jsdom's own floor whenever jsdom
 moves above it. Both are dev-tooling paths; neither ships in the runtime image.
+Re-checked for v0.4.1's `jsdom` 31.3: it asks for `undici@^8.14.1` itself,
+which the `^8.12.1` override still allows (8.14.1 installs), so the pin is
+still a floor, though no longer at jsdom's own floor.
 v0.3.5 cleared two more **high** advisories in build tooling: `source-map-js`
 below 1.2.2
 ([GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q), an
