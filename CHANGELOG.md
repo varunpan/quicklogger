@@ -36,7 +36,9 @@ All notable changes to this project are documented here. Format roughly follows 
   same classes under the same conditions as before, so nothing should look
   different.
 - **jsdom 31** for the unit tests' browser environment (test-only, no code
-  changes). It needs Node 22.22.2+ or 24.15+ to run the tests.
+  changes). It needs Node 22.22.2+ or 24.15+ to run the tests. The `undici`
+  override under jsdom rises to `^8.14.1` to match jsdom 31's own floor
+  (8.14.1 was already installed).
 - **jest-dom 8** for the unit tests' DOM matchers (test-only, no code
   changes).
 - **MSW 3** for mocking LubeLogger in the server tests (test-only). The
