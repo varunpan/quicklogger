@@ -54,7 +54,7 @@
   },
   "overrides": {
     "jsdom": {
-      "undici": "^8.12.1"
+      "undici": "^8.14.1"
     }
   },
   "imports": {
