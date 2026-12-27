@@ -7,7 +7,7 @@ quicklogger runs on SvelteKit 3.5.3 and adapter-node 6.0.7. The upgrade was done
 ## Files touched
 
 - `vite.config.ts` — holds `kitOptions` (preprocess, `compilerOptions.runes`, adapter, `paths.relative: false`) and passes it to `sveltekit()`.
-- `vitest.config.ts` — imports `kitOptions` so tests compile components the same way the app build does.
+- `vitest.config.ts` — imports `kitOptions` so tests compile components the same way the app build does. Since v0.4.1 it also puts Svelte's `browser` resolve condition on Vitest's client environment only (`svelteTesting({ resolveBrowser: false })`), because MSW 3's Node entry points fail to load when that condition reaches Node.
 - `svelte.config.js` — gone. Kit 3 reads its options from the `sveltekit()` plugin call.
 - `package.json` — `imports` map for `#lib`; kit `^3.5.3`, adapter-node `^6.0.7`; `check` also type-checks the worker.
 - `tsconfig.json` — root project; excludes `src/service-worker`.

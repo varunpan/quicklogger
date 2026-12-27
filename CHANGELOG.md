@@ -2,9 +2,21 @@
 
 All notable changes to this project are documented here. Format roughly follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project follows [SemVer](https://semver.org/) (pre-1.0 minor bumps may include breaking changes — read the entry).
 
-## [0.4.1] — Unreleased
+## [0.4.1] — 2026-12-27
 
-### Added
+### Highlights
+
+- **Routine dev-tool updates**: Playwright 1.66, ESLint, Prettier,
+  svelte-check, typescript-eslint and Vite.
+- **Four major updates**: jsdom 31, jest-dom 8 and MSW 3 for the tests, and
+  rotating-file-stream 4 for the optional log file.
+- **Svelte 5.62.** The six pages that used its newly deprecated markup were
+  rewritten. They look and work the same.
+- **Log file fix:** with `LOG_FILE_PATH` set, nothing reached the file after
+  its first rotation (since v0.2.3). Rotated files now land next to the
+  log, and a failure warns once on stdout.
+- **TypeScript 7 is deferred.** typescript-eslint doesn't support it yet,
+  so the project stays on TypeScript 6.0.3.
 
 ### Changed
 
@@ -14,7 +26,8 @@ All notable changes to this project are documented here. Format roughly follows 
   stays on 4.1.1, because 4.2 still reformats inline markup in a way that
   changes rendered spacing (the fuel form's "+300 mi this tank" line). With
   Playwright 1.66 the end-to-end tests run directly on an Ubuntu 26.04 host
-  again.
+  again. TypeScript stays on 6.0.3: typescript-eslint 8.76 supports
+  TypeScript below 6.1 only, so the TypeScript 7 update waits.
 - **Svelte 5.62**, which goes into the built app. 5.62 deprecates `class:`
   directives and `{@const}` tags, and `npm run check` fails on warnings, so
   the six pages that used them (the layout, Log Fuel, Log Odometer, History,
@@ -49,8 +62,6 @@ All notable changes to this project are documented here. Format roughly follows 
   stdout gets one `log file disabled` warning instead of the file going
   quiet. (The bug dates back to v0.2.3; production doesn't set
   `LOG_FILE_PATH`.)
-
-### Tests
 
 ## [0.4.0] — 2026-12-26
 

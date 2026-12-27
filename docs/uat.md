@@ -535,3 +535,15 @@ Maintenance — no local/offline cache.
 - [ ] With LubeLogger upstream down → "Couldn't reach LubeLogger right now."
       banner; no cost/odometer/reminder cards render.
 - [ ] "← Back to Log Fuel" link at the bottom returns to `/`.
+
+## Log file rotation (v0.4.1, only with `LOG_FILE_PATH` set)
+
+- [ ] Set `LOG_FILE_MAX_SIZE_MB=1` and `LOG_FILE_MAX_FILES=2`, restart, then
+      generate traffic until the log passes 1 MB → a
+      `<YYYYMMDD-HHMM>-<n>-quicklogger.log` file appears **next to**
+      `quicklogger.log`, and `quicklogger.log` keeps growing afterwards.
+- [ ] Keep going for two more rotations → only the newest 2 rotated files
+      are left.
+- [ ] No new `<YYYYMMDD-HHMM>-<n>-` folders appear in the app's working
+      directory, and stdout shows no `log file disabled` warning.
+- [ ] Every line in the live and rotated files is valid JSON.
